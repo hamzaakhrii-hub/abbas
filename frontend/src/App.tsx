@@ -1,0 +1,68 @@
+import { useEffect, type ReactNode } from 'react';
+import { RouterProvider, matchPath, navigate, useLocation } from './lib/router';
+import { AuthProvider, homeFor, useAuth } from './lib/auth';
+import { ToastProvider, Loader, TopProgress } from './components/ui';
+import { PublicLayout, SiteProvider } from './pages/public/PublicLayout';
+import { AboutPage, AcademicsPage, ClassDetailPage, ClassesPage, ContactPage, GalleryPage, HomePage, NoticesPage, NotFoundPage, PrivacyPage } from './pages/public/pages';
+import { AdmissionsPage } from './pages/public/Admissions';
+import { LoginPage } from './pages/public/Login';
+import { DashboardApp } from './pages/dashboard/DashboardApp';
+
+const PUBLIC: [string, (p: Record<string, string>) => ReactNode][] = [
+  ['/', () => <HomePage />],
+  ['/about', () => <AboutPage />],
+  ['/academics', () => <AcademicsPage />],
+  ['/classes', () => <ClassesPage />],
+  ['/classes/:grade', (p) => <ClassDetailPage grade={Number(p.grade)} />],
+  ['/admissions', () => <AdmissionsPage />],
+  ['/notices', () => <NoticesPage />],
+  ['/gallery', () => <GalleryPage />],
+  ['/contact', () => <ContactPage />],
+  ['/privacy', () => <PrivacyPage />],
+];
+
+const TITLES: Record<string, string> = { '/about': 'About Us', '/academics': 'Academics', '/classes': 'Classes', '/admissions': 'Admissions', '/notices': 'Notice Board', '/gallery': 'Gallery', '/contact': 'Contact Us', '/privacy': 'Privacy Policy', '/login': 'Sign in' };
+
+function Routes() {
+  const { path } = useLocation();
+  const { user, loading } = useAuth();
+  const role = path.split('/')[1];
+  const isDashboard = ['admin', 'teacher', 'student', 'parent'].includes(role);
+
+  useEffect(() => {
+    document.title = TITLES[path] ? `${TITLES[path]} · Abbas Public School` : isDashboard ? `${role[0].toUpperCase()}${role.slice(1)} Portal · Abbas Public School` : 'Abbas Public School — Learn Today, Lead Tomorrow';
+  }, [path, isDashboard, role]);
+
+  useEffect(() => {
+    if (loading) return;
+    if (isDashboard && !user) navigate(`/login?next=${encodeURIComponent(path)}`, { replace: true });
+    else if (isDashboard && user && user.role !== role) navigate(homeFor(user.role), { replace: true });
+    else if (path === '/login' && user) navigate(homeFor(user.role), { replace: true });
+  }, [loading, user, isDashboard, role, path]);
+
+  if (path === '/login') return <LoginPage />;
+  if (isDashboard) {
+    if (loading || !user || user.role !== role) return <Loader full label="Opening your portal…" />;
+    return <DashboardApp user={user} />;
+  }
+  for (const [pattern, render] of PUBLIC) {
+    const params = matchPath(pattern, path);
+    if (params) return <PublicLayout><div key={path} className="page-enter">{render(params)}</div></PublicLayout>;
+  }
+  return <PublicLayout><NotFoundPage /></PublicLayout>;
+}
+
+export function App() {
+  return (
+    <RouterProvider>
+      <ToastProvider>
+        <AuthProvider>
+          <SiteProvider>
+            <TopProgress />
+            <Routes />
+          </SiteProvider>
+        </AuthProvider>
+      </ToastProvider>
+    </RouterProvider>
+  );
+}

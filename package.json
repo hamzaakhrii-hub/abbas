@@ -1,0 +1,36 @@
+{
+  "name": "abbas-public-school",
+  "version": "1.0.0",
+  "private": true,
+  "description": "School Management System for Abbas Public School (Classes 1-10)",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server/index.ts",
+    "dev": "node --disable-warning=ExperimentalWarning --watch server/index.ts",
+    "migrate": "node --disable-warning=ExperimentalWarning server/migrate.ts",
+    "seed": "node --disable-warning=ExperimentalWarning server/seed.ts",
+    "reset": "node --disable-warning=ExperimentalWarning server/seed.ts --reset",
+    "build": "node scripts/build.mjs",
+    "test": "node --disable-warning=ExperimentalWarning --test --test-concurrency=1 --test-force-exit tests/unit.test.ts tests/api.test.ts tests/netlify.test.ts",
+    "test:e2e": "node scripts/e2e.mjs",
+    "typecheck": "tsc -p tsconfig.json && tsc -p frontend",
+    "preview:netlify": "node --disable-warning=ExperimentalWarning scripts/netlify-preview.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "esbuild": "^0.25.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-icons": "^5.5.0",
+    "tailwindcss": "^4.1.0",
+    "typescript": "^5.7.0"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^10.0.0"
+  }
+}
