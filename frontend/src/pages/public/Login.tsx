@@ -4,6 +4,7 @@ import { Link, navigate, useLocation } from '../../lib/router';
 import { homeFor, useAuth } from '../../lib/auth';
 import { Alert, Button, cx } from '../../components/ui';
 import { Logo } from '../../components/brand';
+import { useSite } from './PublicLayout';
 
 const DEMO = [
   { role: 'Admin', u: 'admin', p: 'Admin@2026', icon: LuShieldCheck },
@@ -14,6 +15,7 @@ const DEMO = [
 
 export function LoginPage() {
   const { login } = useAuth();
+  const { site } = useSite();
   const { search } = useLocation();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -65,7 +67,7 @@ export function LoginPage() {
             <Button type="submit" size="lg" className="w-full" loading={busy} icon={LuLogIn}>Sign in</Button>
             <p className="text-center text-xs text-slate-500">Forgot your password? Please ask the school office to reset it.</p>
           </form>
-          <div className="mt-10 rounded-lg border border-dashed border-slate-300 bg-white p-4">
+          {site?.demo && <div className="mt-10 rounded-lg border border-dashed border-slate-300 bg-white p-4">
             <p className="text-xs font-semibold text-slate-500">Demo accounts (sample data)</p>
             <div className="mt-3 grid grid-cols-2 gap-2">
               {DEMO.map((d) => (
@@ -75,7 +77,7 @@ export function LoginPage() {
                 </button>
               ))}
             </div>
-          </div>
+          </div>}
           <p className="mt-6 text-center text-sm"><Link to="/" className="text-brand hover:underline">← Back to website</Link></p>
         </div>
       </div>

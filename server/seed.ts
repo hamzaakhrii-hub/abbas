@@ -5,6 +5,7 @@ import { all, get, migrate, openDb, run, setSetting, today, tx, type DB } from '
 import { hashPassword } from './lib/auth.ts';
 import { addDays } from './lib/util.ts';
 import { CLASS_CATALOGUE, DEFAULT_GRADING, SCHOOL } from '../shared/school.ts';
+import { passwordProblem } from '../shared/validation.ts';
 import { recomputeSummary } from './services/attendance.ts';
 import { refreshAllFeeStatuses } from './services/fees.ts';
 import { runAllJobs } from './services/automation.ts';
@@ -103,6 +104,7 @@ export function seed(db: DB, opts: { uploadDir?: string; withActivity?: boolean 
     setSetting(db, 'attendance_threshold', 75);
     setSetting(db, 'attendance_min_days', 5);
     setSetting(db, 'timezone', 'Asia/Karachi');
+    setSetting(db, 'demo_mode', true);
 
     const adminId = run(db, 'INSERT INTO users(role, username, email, password_hash, full_name, phone) VALUES (?,?,?,?,?,?)',
       'admin', 'admin', 'admin@example.com', hashPassword('Admin@2026'), 'Principal (Admin)', null).id;
@@ -368,6 +370,43 @@ export function seed(db: DB, opts: { uploadDir?: string; withActivity?: boolean 
 
   runAllJobs(db);
   return creds;
+}
+
+/**
+ * Real-school setup (no demo data): academic session, settings, Classes 1–10 with subjects, and one admin account.
+ * Used when SEED_DEMO_DATA=false and ADMIN_PASSWORD is provided on first start.
+ */
+export function setupSchool(db: DB, admin: { username: string; email: string; password: string; fullName?: string }) {
+  const problem = passwordProblem(admin.password);
+  if (problem) throw new Error(`ADMIN_PASSWORD rejected: ${problem}`);
+  const t = today(db);
+  const [y, m] = t.split('-').map(Number);
+  const startYear = m >= 4 ? y : y - 1;
+  tx(db, () => {
+    run(db, 'INSERT INTO academic_sessions(name, start_date, end_date, is_current) VALUES (?,?,?,1)', `${startYear}-${startYear + 1}`, `${startYear}-04-01`, `${startYear + 1}-03-31`);
+    setSetting(db, 'school_info', { phone: SCHOOL.phone, email: SCHOOL.email, address: SCHOOL.address, hours: SCHOOL.hours, founded_year: null, maps_embed_url: '', socials: {} });
+    setSetting(db, 'homepage_stats', { mode: 'live', students: 0, teachers: 0, years: 0 });
+    setSetting(db, 'grading_rules', DEFAULT_GRADING);
+    setSetting(db, 'attendance_threshold', 75);
+    setSetting(db, 'attendance_min_days', 5);
+    setSetting(db, 'timezone', 'Asia/Karachi');
+    setSetting(db, 'demo_mode', false);
+    const subj = new Map<string, number>();
+    for (const [code, name] of SUBJECTS) subj.set(name, run(db, 'INSERT INTO subjects(code, name) VALUES (?,?)', code, name).id);
+    for (let g = 1; g <= 10; g++) {
+      const c = CLASS_CATALOGUE[g];
+      const id = run(db, 'INSERT INTO classes(grade, name, description, room, capacity) VALUES (?,?,?,?,?)', g, `Class ${g}`, c.description, `R-${100 + g}`, 35).id;
+      for (const s of c.subjects) run(db, 'INSERT INTO class_subjects(class_id, subject_id, max_marks) VALUES (?,?,?)', id, subj.get(s)!, s === 'Art' || s === 'General Knowledge' ? 50 : 100);
+    }
+    const gallery: [string, string, string][] = [
+      ['Main campus building', 'building', 'campus'], ['Bright, airy classrooms', 'classrooms', 'classroom'], ['Our dedicated teachers', 'teachers', 'teachers'],
+      ['Science lab activity', 'activities', 'lab'], ['Annual sports day', 'sports', 'sports'], ['Prize distribution ceremony', 'functions', 'function'],
+    ];
+    gallery.forEach(([title, cat, file], i) => run(db, 'INSERT INTO gallery_items(title, category, image_url, sort_order) VALUES (?,?,?,?)', title, cat, `/images/gallery/${file}.svg`, i));
+    const adminId = run(db, 'INSERT INTO users(role, username, email, password_hash, full_name) VALUES (?,?,?,?,?)',
+      'admin', admin.username.toLowerCase(), admin.email.toLowerCase() || null, hashPassword(admin.password), admin.fullName || 'Principal (Admin)').id;
+    run(db, `INSERT INTO activity_logs(user_id, action, entity, details) VALUES (?, 'setup', 'system', 'School set up without demo data')`, adminId);
+  });
 }
 
 // CLI: `npm run seed` (only when empty) or `npm run reset` (wipes the database first).

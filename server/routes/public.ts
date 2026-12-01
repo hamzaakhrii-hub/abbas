@@ -37,6 +37,7 @@ export function publicRoutes(admissionLimiter: RateLimiter, contactLimiter: Rate
   r.get('/site', (ctx) => ({
     school: schoolInfo(ctx.db, ctx.cfg.mapsEmbedUrl),
     stats: publicStats(ctx.db),
+    demo: getSetting(ctx.db, 'demo_mode', false),
     classes: all<any>(ctx.db, `SELECT c.id, c.grade, c.name, c.description,
         (SELECT group_concat(s.name, '|') FROM class_subjects cs JOIN subjects s ON s.id = cs.subject_id WHERE cs.class_id = c.id) subjects
         FROM classes c WHERE c.is_active = 1 ORDER BY c.grade`).map((c) => ({ ...c, subjects: c.subjects ? c.subjects.split('|') : [] })),

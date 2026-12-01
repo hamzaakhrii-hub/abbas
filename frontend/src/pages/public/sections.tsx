@@ -76,7 +76,7 @@ export function StatsSection() {
     { label: 'Qualified teachers', value: s?.teachers, suffix: '', icon: LuGraduationCap, tone: 'bg-violet-50 text-violet-600' },
     { label: 'Classes, 1 to 10', value: s?.classes, suffix: '', icon: LuSchool, tone: 'bg-amber-50 text-amber-600' },
     { label: 'Years of excellence', value: s?.years, suffix: '+', icon: LuAward, tone: 'bg-green-50 text-green-600' },
-  ];
+  ].filter((it) => !s || it.value); // hide figures that are still 0 (e.g. before real data is entered)
   return (
     <section className="relative z-10 -mt-2 pb-4 lg:-mt-8">
       <div className="container-x">
@@ -242,6 +242,7 @@ export function NoticesSection() {
           {!site && Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="h-52 rounded-[var(--radius-card)]" />)}
           {site?.notices.map((n, i) => <NoticeCard key={n.id} n={n} delay={(i % 3) * 90} onOpen={() => setOpen(n)} />)}
         </div>
+        {site && !site.notices.length && <p className="card p-8 text-center text-slate-500">No notices right now. Please check back soon.</p>}
       </div>
       <NoticeModal n={open} onClose={() => setOpen(null)} />
     </section>

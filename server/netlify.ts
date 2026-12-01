@@ -14,7 +14,7 @@ import type { AddressInfo } from 'node:net';
 import { getConfig, type Config } from './config.ts';
 import { get, migrate, openDb, type DB } from './db.ts';
 import { createApp } from './app.ts';
-import { seed } from './seed.ts';
+import { seed, setupSchool } from './seed.ts';
 import { runAllJobs } from './services/automation.ts';
 
 /** The subset of the @netlify/blobs store API we use (lets tests pass an in-memory store). */
@@ -92,7 +92,8 @@ export class NetlifyRuntime {
     await this.restoreFiles();
 
     if (!get(this.db, 'SELECT 1 FROM users LIMIT 1')) {
-      seed(this.db, { uploadDir: this.cfg.uploadDir });
+      if (process.env.SEED_DEMO_DATA === 'false' && process.env.ADMIN_PASSWORD) setupSchool(this.db, { username: process.env.ADMIN_USERNAME || 'admin', email: process.env.ADMIN_EMAIL || '', password: process.env.ADMIN_PASSWORD, fullName: process.env.ADMIN_NAME });
+      else seed(this.db, { uploadDir: this.cfg.uploadDir });
       const won = await this.persist({ onlyIfNew: true });
       if (!won) { this.version = null; return this.doSync(); } // another instance seeded first — use theirs
     }

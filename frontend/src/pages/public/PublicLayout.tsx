@@ -9,6 +9,7 @@ import { cx } from '../../components/ui';
 export interface SiteData {
   school: { name: string; tagline: string; phone: string; email: string; address: string; hours: string; socials: Record<string, string>; maps_embed_url: string; founded_year: number | null };
   stats: { students: number; teachers: number; classes: number; years: number };
+  demo?: boolean;
   classes: { id: number; grade: number; name: string; description: string; subjects: string[] }[];
   notices: { id: number; title: string; body: string; category: string; is_pinned: number; is_important: number; event_date: string | null; published_at: string }[];
   gallery: { id: number; title: string; category: string; image_url: string }[];

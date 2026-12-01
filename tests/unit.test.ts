@@ -98,3 +98,21 @@ test('date helpers', () => {
   assert.equal(isoWeek('2026-12-01'), '2026-W49');
   assert.equal(isoWeek('2027-01-01'), '2026-W53');
 });
+
+test('real-school setup creates classes and one admin, with no demo data', async () => {
+  const { openDb, migrate } = await import('../server/db.ts');
+  const { setupSchool } = await import('../server/seed.ts');
+  const db = openDb(':memory:');
+  migrate(db);
+  assert.throws(() => setupSchool(db, { username: 'admin', email: 'x@y.co', password: 'weak' }));
+  setupSchool(db, { username: 'admin', email: 'Owner@Example.com', password: 'Strong123@' });
+  const count = (t: string) => (db.prepare(`SELECT COUNT(*) c FROM ${t}`).get() as { c: number }).c;
+  assert.equal(count('classes'), 10);
+  assert.ok(count('class_subjects') > 50);
+  assert.equal(count('users'), 1);
+  for (const t of ['student_profiles', 'teacher_profiles', 'parent_profiles', 'attendance_records', 'examinations', 'fee_records', 'announcements', 'admissions']) assert.equal(count(t), 0, t);
+  const u = db.prepare('SELECT username, email, role, password_hash FROM users').get() as any;
+  assert.equal(u.role, 'admin');
+  assert.equal(u.email, 'owner@example.com');
+  assert.ok(verifyPassword('Strong123@', u.password_hash));
+});
