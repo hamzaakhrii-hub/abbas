@@ -116,3 +116,12 @@ test('real-school setup creates classes and one admin, with no demo data', async
   assert.equal(u.email, 'owner@example.com');
   assert.ok(verifyPassword('Strong123@', u.password_hash));
 });
+
+test('challan amount in words uses thousand / lakh / crore', async () => {
+  const { amountInWords } = await import('../server/services/challan.ts');
+  assert.equal(amountInWords(0), 'Rupees Zero Only');
+  assert.equal(amountInWords(4000), 'Rupees Four Thousand Only');
+  assert.equal(amountInWords(3750), 'Rupees Three Thousand Seven Hundred Fifty Only');
+  assert.equal(amountInWords(125000), 'Rupees One Lakh Twenty Five Thousand Only');
+  assert.equal(amountInWords(12345678), 'Rupees One Crore Twenty Three Lakh Forty Five Thousand Six Hundred Seventy Eight Only');
+});

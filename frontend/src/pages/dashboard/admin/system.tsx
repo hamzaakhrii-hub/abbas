@@ -204,7 +204,8 @@ export function ActivityPage() {
 // ======================= Settings =======================
 export function SettingsPage() {
   const { data, loading, reload } = useApi<any>('/api/admin/settings');
-  const [tab, setTab] = useState<'school' | 'homepage' | 'grading' | 'attendance'>('school');
+  const [tab, setTab] = useState<'school' | 'challan' | 'homepage' | 'grading' | 'attendance'>('school');
+  const [ch, setCh] = useState<any>({});
   const school = useForm<Record<string, any>>({});
   const [stats, setStats] = useState<any>({});
   const [rules, setRules] = useState<any[]>([]);
@@ -215,7 +216,7 @@ export function SettingsPage() {
     if (!data) return;
     const s = data.school;
     school.setValues({ phone: s.phone, email: s.email, address: s.address, hours: s.hours, founded_year: s.founded_year ?? '', maps_embed_url: s.maps_embed_url, facebook: s.socials.facebook ?? '', instagram: s.socials.instagram ?? '', youtube: s.socials.youtube ?? '', x: s.socials.x ?? '', whatsapp: s.socials.whatsapp ?? '' });
-    setStats(data.homepage_stats); setRules(data.grading_rules); setAtt(data.attendance);
+    setStats(data.homepage_stats); setRules(data.grading_rules); setAtt(data.attendance); setCh(data.challan);
   }, [data]); // eslint-disable-line
   const save = async (body: any) => {
     setSaving(true);
@@ -226,7 +227,7 @@ export function SettingsPage() {
   return (
     <>
       <PageHeader title="Settings" subtitle="School details, homepage figures, grading rules and attendance policy." />
-      <div className="mb-5"><Tabs value={tab} onChange={setTab} tabs={[{ id: 'school', label: 'School details' }, { id: 'homepage', label: 'Homepage stats' }, { id: 'grading', label: 'Grading rules' }, { id: 'attendance', label: 'Attendance' }]} /></div>
+      <div className="mb-5"><Tabs value={tab} onChange={setTab} tabs={[{ id: 'school', label: 'School details' }, { id: 'challan', label: 'Fee challan' }, { id: 'homepage', label: 'Homepage stats' }, { id: 'grading', label: 'Grading rules' }, { id: 'attendance', label: 'Attendance' }]} /></div>
       {tab === 'school' && (
         <Card title="School contact details" action={<Button icon={LuSave} loading={saving} onClick={() => save({ school: { ...v, socials: { facebook: v.facebook, instagram: v.instagram, youtube: v.youtube, x: v.x, whatsapp: v.whatsapp } } })}>Save</Button>}>
           <Alert>These appear in the website top bar, contact section and footer. Values in [brackets] are placeholders — replace them with the school’s real details.</Alert>
@@ -238,6 +239,20 @@ export function SettingsPage() {
             <Input label="Facebook URL" {...school.bind('facebook')} /><Input label="Instagram URL" {...school.bind('instagram')} />
             <Input label="YouTube URL" {...school.bind('youtube')} /><Input label="X (Twitter) URL" {...school.bind('x')} />
             <Input label="WhatsApp link" placeholder="https://wa.me/92…" {...school.bind('whatsapp')} />
+          </div>
+        </Card>
+      )}
+      {tab === 'challan' && (
+        <Card title="Fee challan details" action={<Button icon={LuSave} loading={saving} onClick={() => save({ challan: { ...ch, late_fee: Number(ch.late_fee), validity_days: Number(ch.validity_days) } })}>Save</Button>}>
+          <Alert>These details are printed on every fee challan (Bank, School and Student copies). Replace the [bracketed] placeholders with the school’s real bank account.</Alert>
+          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            <Input label="Bank name" value={ch.bank_name ?? ''} onChange={(e) => setCh({ ...ch, bank_name: e.target.value })} placeholder="e.g. HBL / Meezan Bank" />
+            <Input label="Account title" value={ch.account_title ?? ''} onChange={(e) => setCh({ ...ch, account_title: e.target.value })} />
+            <Input label="Account number / IBAN" value={ch.account_no ?? ''} onChange={(e) => setCh({ ...ch, account_no: e.target.value })} />
+            <Input label="Branch name & code" value={ch.branch ?? ''} onChange={(e) => setCh({ ...ch, branch: e.target.value })} />
+            <Input label="Late fee after due date (Rs)" type="number" min={0} value={ch.late_fee ?? 0} onChange={(e) => setCh({ ...ch, late_fee: e.target.value })} hint="Shown as “Payable after due date”. Use 0 for no late fee." />
+            <Input label="Challan valid for (days after due date)" type="number" min={0} max={90} value={ch.validity_days ?? 10} onChange={(e) => setCh({ ...ch, validity_days: e.target.value })} />
+            <Textarea label="Instructions printed on the challan" rows={3} className="sm:col-span-2" value={ch.instructions ?? ''} onChange={(e) => setCh({ ...ch, instructions: e.target.value })} />
           </div>
         </Card>
       )}

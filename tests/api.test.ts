@@ -349,3 +349,59 @@ describe('notices, notifications, exports, automation', () => {
     for (const a of ['login', 'enroll', 'publish', 'record_payment', 'mark', 'export', 'deactivate', 'change_password']) assert.ok(actions.has(a), `missing audit for ${a}`);
   });
 });
+
+describe('fee challans', () => {
+  test('admin creates a challan with fee heads; only the right people can open it', async () => {
+    const admin = await as(s.base, 'admin');
+    const sid = demoStudentId();
+    const bad = await admin.post('/api/admin/fees', { student_id: sid, title: 'Annual Charges', period: '2026-12', due_date: '2026-12-20', items: [{ label: 'Exam Fee', amount: -5 }] });
+    assert.equal(bad.status, 400);
+    const r = await admin.post('/api/admin/fees', { student_id: sid, title: 'Annual Charges', period: '2026-12', due_date: '2026-12-20',
+      items: [{ label: 'Exam Fee', amount: 1500 }, { label: 'Sports Fund', amount: 500 }, { label: 'Library', amount: 250 }] });
+    assert.equal(r.status, 200);
+    assert.match(r.data.challan_no, /^APS-202612-\d{5}$/);
+    assert.equal((await admin.post('/api/admin/fees', { student_id: sid, title: 'Annual Charges', period: '2026-12', due_date: '2026-12-20', amount: 100 })).status, 400, 'no duplicates');
+
+    const student = await as(s.base, 'student');
+    const ch = await student.get(`/api/challan/${r.data.id}`);
+    assert.equal(ch.status, 200);
+    assert.equal(ch.data.total, 2250);
+    assert.equal(ch.data.items.length, 3);
+    assert.equal(ch.data.amount_in_words, 'Rupees Two Thousand Two Hundred Fifty Only');
+    assert.equal(ch.data.payable_after_due, 2250 + ch.data.late_fee);
+    assert.equal(ch.data.student.father, 'Kashif Abbasi');
+
+    const parent = new Client(s.base);
+    assert.equal((await parent.login('parent', 'NewPass123')).status, 200, 'password was changed by an earlier test');
+    assert.equal((await parent.get(`/api/challan/${r.data.id}`)).status, 200);
+    const otherFee = get<{ id: number }>(s.db, 'SELECT id FROM fee_records WHERE student_id = ? LIMIT 1', otherStudentId())!.id;
+    assert.equal((await student.get(`/api/challan/${otherFee}`)).status, 403);
+    assert.equal((await parent.get(`/api/challan/${otherFee}`)).status, 403);
+    assert.equal((await (await as(s.base, 'teacher')).get(`/api/challan/${r.data.id}`)).status, 403);
+    assert.equal((await new Client(s.base).get(`/api/challan/${r.data.id}`)).status, 401);
+  });
+
+  test('bulk generation with fee heads and class challan printing', async () => {
+    const admin = await as(s.base, 'admin');
+    const c4 = get<{ id: number }>(s.db, 'SELECT id FROM classes WHERE grade = 4')!.id;
+    const g = await admin.post('/api/admin/fees/generate', { class_id: c4, title: 'Tuition Fee — January 2027', period: '2027-01', due_date: '2027-01-10',
+      items: [{ label: 'Tuition Fee', amount: 3700 }, { label: 'Computer Lab', amount: 300 }] });
+    assert.equal(g.status, 200);
+    assert.ok(g.data.created >= 5);
+    const list = await admin.get(`/api/admin/challans?class_id=${c4}&period=2027-01`);
+    assert.equal(list.data.length, g.data.created);
+    assert.ok(list.data.every((c: any) => c.total === 4000 && c.items.length === 2 && c.student.class_name === 'Class 4'));
+    assert.equal((await (await as(s.base, 'student')).get('/api/admin/challans')).status, 403);
+  });
+
+  test('bank details are editable in settings and appear on challans', async () => {
+    const admin = await as(s.base, 'admin');
+    const set = await admin.put('/api/admin/settings', { challan: { bank_name: 'HBL', account_title: 'Abbas Public School', account_no: 'PK00HABB0000000000000000', branch: 'Main Branch (0001)', late_fee: 300, validity_days: 7, instructions: 'Pay before the due date.' } });
+    assert.equal(set.status, 200);
+    const fee = get<{ id: number }>(s.db, `SELECT id FROM fee_records WHERE status != 'paid' LIMIT 1`)!.id;
+    const ch = (await admin.get(`/api/challan/${fee}`)).data;
+    assert.equal(ch.bank.name, 'HBL');
+    assert.equal(ch.late_fee, 300);
+    assert.equal((await admin.put('/api/admin/settings', { challan: { late_fee: -1, validity_days: 5 } })).status, 400);
+  });
+});

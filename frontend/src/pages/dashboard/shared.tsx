@@ -2,6 +2,7 @@
 import { useMemo, useState } from 'react';
 import { LuAward, LuBookOpen, LuCalendarDays, LuCircleCheck, LuClock, LuDownload, LuFileText, LuKeyRound, LuMegaphone, LuMessageSquare, LuPin, LuPrinter, LuSend, LuTrendingUp, LuUser, LuWallet, LuTriangleAlert, LuCircleX, LuMapPin } from 'react-icons/lu';
 import { useAuth } from '../../lib/auth';
+import { Link } from '../../lib/router';
 import { useApi, useForm } from '../../lib/hooks';
 import { download, post } from '../../lib/api';
 import { fmtDate, fmtDateTime, money, pct, timeAgo, titleCase } from '../../lib/format';
@@ -281,15 +282,17 @@ export function FeesView({ data }: { data: any }) {
   return (
     <div className="space-y-6">
       {data.overdue > 0 && <Alert tone="red" icon={LuTriangleAlert}>{data.overdue} fee record(s) are overdue. Please clear the balance at the school office to avoid late charges.</Alert>}
+      {data.records.some((r: any) => r.status !== 'paid') && <Alert icon={LuFileText}>Download your fee challan below, print it, and pay at the bank or the school office before the due date.</Alert>}
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard label="Outstanding balance" value={money(data.outstanding)} icon={LuWallet} tone={data.outstanding > 0 ? 'amber' : 'green'} />
         <StatCard label="Total paid" value={money(data.payments.reduce((a: number, p: any) => a + p.amount, 0))} icon={LuCircleCheck} tone="green" delay={60} />
         <StatCard label="Overdue records" value={data.overdue} icon={LuTriangleAlert} tone={data.overdue ? 'red' : 'sky'} delay={120} />
       </div>
       <Card title="Fee records" icon={LuWallet} padded={false}>
-        <Table head={['Fee', 'Due date', 'Amount', 'Paid', 'Balance', 'Status']} empty={!data.records.length}>
+        <Table head={['Fee', 'Due date', 'Amount', 'Paid', 'Balance', 'Status', 'Challan']} empty={!data.records.length}>
           {data.records.map((r: any) => (
-            <tr key={r.id}><td className="font-medium">{r.title}</td><td>{fmtDate(r.due_date)}</td><td>{money(r.amount - r.discount)}</td><td>{money(r.amount_paid)}</td><td className="font-semibold">{money(r.balance)}</td><td><StatusBadge status={r.status} /></td></tr>
+            <tr key={r.id}><td className="font-medium">{r.title}</td><td>{fmtDate(r.due_date)}</td><td>{money(r.amount - r.discount)}</td><td>{money(r.amount_paid)}</td><td className="font-semibold">{money(r.balance)}</td><td><StatusBadge status={r.status} /></td>
+              <td><Link to={`/challan/${r.id}`} className={cx('inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold whitespace-nowrap', r.status === 'paid' ? 'bg-slate-100 text-slate-600 hover:bg-slate-200' : 'bg-brand text-white hover:bg-brand-dark')}><LuDownload /> {r.status === 'paid' ? 'Receipt copy' : 'Download challan'}</Link></td></tr>
           ))}
         </Table>
       </Card>

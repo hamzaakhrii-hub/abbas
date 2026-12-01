@@ -10,6 +10,7 @@ import { findConflicts, scanConflicts } from '../services/timetable.ts';
 import { generateFees, recordPayment, refreshAllFeeStatuses } from '../services/fees.ts';
 import { lastRuns, runAllJobs, runJob, JOBS } from '../services/automation.ts';
 import { attendanceSettings } from '../services/attendance.ts';
+import { challanData, challanIdsFor, challanSettings, createFee, validateItems } from '../services/challan.ts';
 import { publicStats, schoolInfo } from './public.ts';
 import { ANNOUNCEMENT_CATEGORIES, AUDIENCES, GALLERY_CATEGORIES, PAYMENT_METHODS, type GradeRule } from '../../shared/school.ts';
 import { EMAIL_RE, PHONE_RE, TIME_RE, isValidDate, str } from '../../shared/validation.ts';
@@ -392,18 +393,34 @@ export function adminRoutes() {
         SUM(status = 'overdue') overdue FROM fee_records WHERE session_id = ?`, s.id);
     return { rows, totals };
   });
-  r.post('/fees/generate', admin, (ctx) => {
-    const b = ctx.body ?? {};
-    const d = { classId: optInt(b.class_id), title: str(b.title), period: str(b.period), amount: Number(b.amount), dueDate: str(b.due_date) };
+  const readFeeBasics = (b: any) => {
+    const d = { title: str(b.title), period: str(b.period), dueDate: str(b.due_date) };
     const e: Record<string, string> = {};
     if (d.title.length < 3 || d.title.length > 80) e.title = 'Title: 3–80 characters.';
     if (!/^\d{4}-\d{2}$/.test(d.period)) e.period = 'Period format YYYY-MM.';
-    if (!(d.amount > 0 && d.amount < 10_000_000)) e.amount = 'Enter a positive amount.';
     if (!isValidDate(d.dueDate)) e.due_date = 'Invalid date.';
     requireFields(e);
-    const out = generateFees(ctx.db, { ...d, sessionId: currentSession(ctx.db).id });
-    audit(ctx, 'generate', 'fee_records', null, { ...d, ...out });
+    return d;
+  };
+  r.post('/fees/generate', admin, (ctx) => {
+    const b = ctx.body ?? {};
+    const d = readFeeBasics(b);
+    const { items, total } = validateItems(b.items, d.title, Number(b.amount));
+    const out = generateFees(ctx.db, { ...d, classId: optInt(b.class_id), amount: total, items, sessionId: currentSession(ctx.db).id });
+    audit(ctx, 'generate', 'fee_records', null, { ...d, class_id: b.class_id, total, ...out });
     return out;
+  });
+  r.post('/fees', admin, (ctx) => {
+    const b = ctx.body ?? {};
+    const d = readFeeBasics(b);
+    const { items, total } = validateItems(b.items, d.title, Number(b.amount));
+    const out = createFee(ctx.db, { ...d, studentId: int(b.student_id, 'student'), sessionId: currentSession(ctx.db).id, items, total });
+    audit(ctx, 'create', 'fee_record', out.id, { ...d, total });
+    return out;
+  });
+  r.get('/challans', admin, (ctx) => {
+    const ids = challanIdsFor(ctx.db, { sessionId: currentSession(ctx.db).id, classId: optInt(ctx.query.get('class_id')), period: ctx.query.get('period') || null, unpaidOnly: ctx.query.get('unpaid') !== '0' });
+    return ids.map((id) => challanData(ctx.db, id));
   });
   r.post('/fees/:id/discount', admin, (ctx) => {
     const id = int(ctx.params.id);
@@ -578,6 +595,7 @@ export function adminRoutes() {
     grading_rules: gradingRules(ctx.db),
     attendance: attendanceSettings(ctx.db),
     timezone: getSetting(ctx.db, 'timezone', 'Asia/Karachi'),
+    challan: challanSettings(ctx.db),
   }));
   r.put('/settings', admin, (ctx) => {
     const b = ctx.body ?? {};
@@ -605,6 +623,14 @@ export function adminRoutes() {
         if (!rules.some((x) => x.min === 0)) throw bad('Include a grade that starts at 0%.');
         if (new Set(rules.map((x) => x.min)).size !== rules.length) throw bad('Minimum percentages must be unique.');
         setSetting(ctx.db, 'grading_rules', rules.sort((a, z) => z.min - a.min));
+      }
+      if (b.challan) {
+        const c = b.challan;
+        const v = { bank_name: str(c.bank_name).slice(0, 80), account_title: str(c.account_title).slice(0, 80), account_no: str(c.account_no).slice(0, 40),
+          branch: str(c.branch).slice(0, 80), late_fee: Number(c.late_fee), validity_days: Number(c.validity_days), instructions: str(c.instructions).slice(0, 400) };
+        if (!(v.late_fee >= 0 && v.late_fee <= 100000)) throw bad('Late fee must be between 0 and 100,000.');
+        if (!(Number.isInteger(v.validity_days) && v.validity_days >= 0 && v.validity_days <= 90)) throw bad('Validity days must be 0–90.');
+        setSetting(ctx.db, 'challan', v);
       }
       if (b.attendance) {
         const t = Number(b.attendance.threshold);

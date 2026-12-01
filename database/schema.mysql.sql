@@ -327,6 +327,7 @@ CREATE TABLE fee_records (
   amount       DECIMAL(10,2) NOT NULL,
   discount     DECIMAL(10,2) NOT NULL DEFAULT 0,
   amount_paid  DECIMAL(10,2) NOT NULL DEFAULT 0,
+  items        JSON NOT NULL DEFAULT (JSON_ARRAY()),
   due_date     DATE NOT NULL,
   status       ENUM('unpaid','partial','paid','overdue') NOT NULL DEFAULT 'unpaid',
   created_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,

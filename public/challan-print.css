@@ -1,0 +1,7 @@
+/* Loaded only on fee challan pages: one challan (3 copies) per A4 landscape sheet. */
+@page { size: A4 landscape; margin: 7mm; }
+@media print {
+  html, body { background: #fff !important; }
+  .challan-sheet { break-after: page; }
+  .challan-sheet:last-of-type { break-after: auto; }
+}

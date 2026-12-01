@@ -7,6 +7,7 @@ import { AboutPage, AcademicsPage, ClassDetailPage, ClassesPage, ContactPage, Ga
 import { AdmissionsPage } from './pages/public/Admissions';
 import { LoginPage } from './pages/public/Login';
 import { DashboardApp } from './pages/dashboard/DashboardApp';
+import { ChallanPage } from './pages/challan/ChallanPage';
 
 const PUBLIC: [string, (p: Record<string, string>) => ReactNode][] = [
   ['/', () => <HomePage />],
@@ -21,7 +22,7 @@ const PUBLIC: [string, (p: Record<string, string>) => ReactNode][] = [
   ['/privacy', () => <PrivacyPage />],
 ];
 
-const TITLES: Record<string, string> = { '/about': 'About Us', '/academics': 'Academics', '/classes': 'Classes', '/admissions': 'Admissions', '/notices': 'Notice Board', '/gallery': 'Gallery', '/contact': 'Contact Us', '/privacy': 'Privacy Policy', '/login': 'Sign in' };
+const TITLES: Record<string, string> = { '/challan/batch': 'Fee challans', '/about': 'About Us', '/academics': 'Academics', '/classes': 'Classes', '/admissions': 'Admissions', '/notices': 'Notice Board', '/gallery': 'Gallery', '/contact': 'Contact Us', '/privacy': 'Privacy Policy', '/login': 'Sign in' };
 
 function Routes() {
   const { path } = useLocation();
@@ -41,6 +42,12 @@ function Routes() {
   }, [loading, user, isDashboard, role, path]);
 
   if (path === '/login') return <LoginPage />;
+  if (path.startsWith('/challan/')) {
+    if (loading) return <Loader full label="Preparing challan…" />;
+    if (!user) { navigate(`/login?next=${encodeURIComponent(path)}`, { replace: true }); return null; }
+    const id = path.split('/')[2];
+    return <ChallanPage key={path} id={id === 'batch' ? undefined : Number(id)} />;
+  }
   if (isDashboard) {
     if (loading || !user || user.role !== role) return <Loader full label="Opening your portal…" />;
     return <DashboardApp user={user} />;

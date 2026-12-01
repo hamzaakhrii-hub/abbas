@@ -5,6 +5,7 @@ import { Router, RawResponse, forbidden, int, notFound, type Ctx } from '../lib/
 import { canViewStudent, requireAuth, studentOf, teacherOf, parentOf } from '../lib/auth.ts';
 import { reportCard } from '../services/results.ts';
 import { classTimetable } from '../services/studentData.ts';
+import { challanData } from '../services/challan.ts';
 
 export function audiencesFor(role: string): string[] {
   return ({ admin: ['all', 'students', 'teachers', 'parents', 'staff'], teacher: ['all', 'teachers', 'staff'], student: ['all', 'students'], parent: ['all', 'parents'] } as Record<string, string[]>)[role] ?? ['all'];
@@ -77,6 +78,14 @@ export function commonRoutes() {
     const card = reportCard(ctx.db, examId, studentId);
     if ((ctx.user!.role === 'student' || ctx.user!.role === 'parent') && card.exam.status !== 'published') throw forbidden('Results for this examination have not been published yet.');
     return card;
+  });
+
+  // Fee challan: admins see any; students their own; parents their linked children; teachers none.
+  r.get('/challan/:id', requireAuth, (ctx) => {
+    const fee = get<{ student_id: number }>(ctx.db, 'SELECT student_id FROM fee_records WHERE id = ?', int(ctx.params.id));
+    if (!fee) throw notFound('Challan not found.');
+    if (ctx.user!.role === 'teacher' || !canViewStudent(ctx, fee.student_id)) throw forbidden('You cannot view this challan.');
+    return challanData(ctx.db, int(ctx.params.id));
   });
 
   r.get('/materials/:id/download', requireAuth, (ctx) => {

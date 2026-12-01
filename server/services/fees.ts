@@ -47,14 +47,14 @@ export function recordPayment(db: DB, args: { feeId: number; amount: number; pai
 }
 
 /** Creates one fee record per active student in the chosen class(es). Existing (student, title, period) rows are skipped. */
-export function generateFees(db: DB, args: { sessionId: number; classId: number | null; title: string; period: string; amount: number; dueDate: string }) {
+export function generateFees(db: DB, args: { sessionId: number; classId: number | null; title: string; period: string; amount: number; dueDate: string; items?: { label: string; amount: number }[] }) {
   const students = all<{ id: number }>(db, `SELECT sp.id FROM student_profiles sp JOIN users u ON u.id = sp.user_id
                                             WHERE sp.session_id = ? AND u.is_active = 1 AND (? IS NULL OR sp.class_id = ?)`, args.sessionId, args.classId, args.classId);
   return tx(db, () => {
     let created = 0;
     for (const s of students) {
-      const r = run(db, `INSERT OR IGNORE INTO fee_records(student_id, session_id, title, period, amount, due_date, status) VALUES (?,?,?,?,?,?, 'unpaid')`,
-        s.id, args.sessionId, args.title, args.period, args.amount, args.dueDate);
+      const r = run(db, `INSERT OR IGNORE INTO fee_records(student_id, session_id, title, period, amount, items, due_date, status) VALUES (?,?,?,?,?,?,?, 'unpaid')`,
+        s.id, args.sessionId, args.title, args.period, args.amount, JSON.stringify(args.items ?? [{ label: args.title, amount: args.amount }]), args.dueDate);
       if (r.changes) { created++; refreshFeeStatus(db, r.id); }
     }
     return { created, skipped: students.length - created };

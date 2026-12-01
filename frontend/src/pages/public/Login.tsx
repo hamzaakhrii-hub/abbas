@@ -30,7 +30,7 @@ export function LoginPage() {
     try {
       const u = await login(username.trim(), password);
       const next = search.get('next');
-      navigate(next && next.startsWith(`/${u.role}`) ? next : homeFor(u.role), { replace: true });
+      navigate(next && (next.startsWith(`/${u.role}`) || next.startsWith('/challan/')) ? next : homeFor(u.role), { replace: true });
     } catch (err: any) { setError(err.message); }
     finally { setBusy(false); }
   };
