@@ -247,7 +247,7 @@ export function SettingsPage() {
           <Alert>These details are printed on every fee challan (Bank, School and Student copies). Replace the [bracketed] placeholders with the school’s real bank account.</Alert>
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
             <Input label="Bank name" value={ch.bank_name ?? ''} onChange={(e) => setCh({ ...ch, bank_name: e.target.value })} placeholder="e.g. HBL / Meezan Bank" />
-            <Input label="Account title" value={ch.account_title ?? ''} onChange={(e) => setCh({ ...ch, account_title: e.target.value })} />
+            <Input label="Account name" value={ch.account_title ?? ''} onChange={(e) => setCh({ ...ch, account_title: e.target.value })} />
             <Input label="Account number / IBAN" value={ch.account_no ?? ''} onChange={(e) => setCh({ ...ch, account_no: e.target.value })} />
             <Input label="Branch name & code" value={ch.branch ?? ''} onChange={(e) => setCh({ ...ch, branch: e.target.value })} />
             <Input label="Late fee after due date (Rs)" type="number" min={0} value={ch.late_fee ?? 0} onChange={(e) => setCh({ ...ch, late_fee: e.target.value })} hint="Shown as “Payable after due date”. Use 0 for no late fee." />

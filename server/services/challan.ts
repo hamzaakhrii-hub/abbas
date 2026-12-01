@@ -18,16 +18,22 @@ export interface ChallanSettings {
 }
 
 export const DEFAULT_CHALLAN: ChallanSettings = {
-  bank_name: '[Bank name]',
+  bank_name: '',
   account_title: 'Abbas Public School',
-  account_no: '[Account number / IBAN]',
-  branch: '[Branch name & code]',
+  account_no: '0000300116347905',
+  branch: '',
   late_fee: 200,
   validity_days: 10,
   instructions: 'Fee is payable at the school office or any branch of the bank above. Please bring all three copies. Fee once paid is not refundable.',
 };
 
-export const challanSettings = (db: DB): ChallanSettings => ({ ...DEFAULT_CHALLAN, ...getSetting<Partial<ChallanSettings>>(db, 'challan', {}) });
+export function challanSettings(db: DB): ChallanSettings {
+  const saved = getSetting<Partial<ChallanSettings>>(db, 'challan', {});
+  // Old "[placeholder]" values or blanks fall back to the school's real account details.
+  const pick = (k: 'account_title' | 'account_no') => (saved[k] && !String(saved[k]).startsWith('[') ? String(saved[k]) : DEFAULT_CHALLAN[k]);
+  const clean = (v: unknown) => (v && !String(v).startsWith('[') ? String(v) : '');
+  return { ...DEFAULT_CHALLAN, ...saved, bank_name: clean(saved.bank_name), branch: clean(saved.branch), account_title: pick('account_title'), account_no: pick('account_no') };
+}
 
 /** Validates fee heads from the admin form. Returns cleaned items and their total. */
 export function validateItems(raw: unknown, fallbackLabel: string, fallbackAmount?: number): { items: FeeItem[]; total: number } {

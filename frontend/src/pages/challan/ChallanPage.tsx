@@ -40,10 +40,10 @@ function Copy({ c, label }: { c: Challan; label: string }) {
       </div>
 
       <div className="mt-2 rounded bg-sky-50 p-1.5">
-        <p className="font-semibold text-navy">{c.bank.name}</p>
-        <p>A/C Title: <strong>{c.bank.account_title}</strong></p>
-        <p>A/C No: <strong className="font-mono">{c.bank.account_no}</strong></p>
-        <p>Branch: {c.bank.branch}</p>
+        {c.bank.name && <p className="font-semibold text-navy">{c.bank.name}</p>}
+        <p>Account Name: <strong>{c.bank.account_title}</strong></p>
+        <p>Account No: <strong className="font-mono">{c.bank.account_no}</strong></p>
+        {c.bank.branch && <p>Branch: {c.bank.branch}</p>}
       </div>
 
       <div className="mt-2">
