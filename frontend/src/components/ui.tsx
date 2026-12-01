@@ -159,8 +159,11 @@ export function PageHeader({ title, subtitle, actions }: { title: ReactNode; sub
 export function Loader({ label = 'Loading…', full = false }: { label?: string; full?: boolean }) {
   return (
     <div role="status" className={cx('flex flex-col items-center justify-center gap-3 text-sm text-slate-500', full ? 'min-h-[70vh]' : 'py-16')}>
-      <div className="boot-ring" style={{ width: 64, height: 64, marginBottom: 4 }}><img src="/images/logo.svg" alt="" width={34} height={34} /></div>
-      <span>{label}</span>
+      <div className="boot-ring loader-mini">
+        <span className="boot-orbit"><i /></span>
+        <div className="boot-logo"><img src="/images/logo.svg" alt="" width={30} height={30} /></div>
+      </div>
+      <span className="font-medium text-slate-500">{label}</span>
     </div>
   );
 }
