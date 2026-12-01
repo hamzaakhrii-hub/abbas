@@ -1,0 +1,120 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { DB } from './db.ts';
+import type { Config } from './config.ts';
+import { HttpError, RawResponse, Router, parseCookies, readBody, sendJson, type Ctx } from './lib/http.ts';
+import { COOKIE, loadSession, safeEqual } from './lib/auth.ts';
+import { RateLimiter, checkSameOrigin, securityHeaders } from './lib/security.ts';
+import { publicRoutes } from './routes/public.ts';
+import { authRoutes } from './routes/auth.ts';
+import { commonRoutes } from './routes/common.ts';
+import { staffRoutes } from './routes/staff.ts';
+import { adminRoutes } from './routes/admin.ts';
+import { portalRoutes } from './routes/portal.ts';
+
+const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+const CSRF_EXEMPT = new Set(['/api/auth/login']);
+const UPLOAD_PATHS = [/^\/api\/public\/admissions$/, /^\/api\/staff\/materials$/, /^\/api\/admin\/gallery$/];
+
+const STATIC_TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp',
+  '.ico': 'image/x-icon', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8', '.woff2': 'font/woff2',
+};
+
+export function createApp(db: DB, cfg: Config) {
+  const m = cfg.loginWindowMinutes * 60_000;
+  const limiters = {
+    loginAccount: new RateLimiter(cfg.loginMaxAttempts, m),
+    loginIp: new RateLimiter(cfg.loginMaxAttempts * 4, m),
+    admissions: new RateLimiter(8, 3600_000),
+    contact: new RateLimiter(6, 3600_000),
+    track: new RateLimiter(30, 900_000),
+  };
+
+  const router = new Router()
+    .use(publicRoutes(limiters.admissions, limiters.contact, limiters.track))
+    .use(authRoutes(limiters.loginAccount, limiters.loginIp))
+    .use(commonRoutes())
+    .use(staffRoutes())
+    .use(adminRoutes())
+    .use(portalRoutes());
+
+  router.get('/api/health', () => ({ ok: true, time: new Date().toISOString() }));
+
+  async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL) {
+    const cookies: string[] = [];
+    const ip = (cfg.appOrigin && typeof req.headers['x-forwarded-for'] === 'string' ? req.headers['x-forwarded-for'].split(',')[0].trim() : req.socket.remoteAddress) || 'unknown';
+    const sess = loadSession(db, parseCookies(req.headers.cookie)[COOKIE]);
+    const ctx: Ctx = {
+      req, res, db, cfg, url, method: req.method ?? 'GET', params: {}, query: url.searchParams, body: undefined, ip,
+      user: sess?.user ?? null, sessionId: sess?.sessionId ?? null, csrfToken: sess?.csrf ?? null,
+      setCookie: (c) => cookies.push(c),
+    };
+    try {
+      const match = router.match(ctx.method, url.pathname);
+      if (!match) throw new HttpError(404, 'API endpoint not found.');
+      if ('allowed' in match) { res.setHeader('Allow', match.allowed.join(', ')); throw new HttpError(405, 'Method not allowed.'); }
+      ctx.params = match.params;
+
+      if (MUTATING.has(ctx.method)) {
+        checkSameOrigin(req, cfg.appOrigin);
+        if (ctx.user && !CSRF_EXEMPT.has(url.pathname)) {
+          const token = String(req.headers['x-csrf-token'] ?? '');
+          if (!token || !ctx.csrfToken || !safeEqual(token, ctx.csrfToken)) throw new HttpError(403, 'Your session security token is missing or expired. Please refresh the page.');
+        }
+        const raw = await readBody(req, UPLOAD_PATHS.some((p) => p.test(url.pathname)) ? 8 * 1024 * 1024 : 256 * 1024);
+        if (raw.length) {
+          if (!String(req.headers['content-type'] ?? '').startsWith('application/json')) throw new HttpError(415, 'Requests must be sent as JSON.');
+          try { ctx.body = JSON.parse(raw.toString('utf8')); } catch { throw new HttpError(400, 'Malformed JSON body.'); }
+          if (typeof ctx.body !== 'object' || ctx.body === null || Array.isArray(ctx.body)) throw new HttpError(400, 'Request body must be a JSON object.');
+        } else ctx.body = {};
+      }
+
+      let result: unknown;
+      for (const h of match.route.handlers) result = await h(ctx);
+      if (cookies.length) res.setHeader('Set-Cookie', cookies);
+      if (result instanceof RawResponse) {
+        res.writeHead(result.status, { 'Cache-Control': 'no-store', ...result.headers });
+        res.end(result.body);
+      } else sendJson(res, 200, result);
+    } catch (err: any) {
+      if (cookies.length) res.setHeader('Set-Cookie', cookies);
+      if (err instanceof HttpError) return sendJson(res, err.status, { error: err.message, details: err.details });
+      const msg = String(err?.message ?? '');
+      if (/UNIQUE constraint failed/.test(msg)) return sendJson(res, 409, { error: 'That record already exists.' });
+      if (/FOREIGN KEY constraint failed/.test(msg)) return sendJson(res, 409, { error: 'This record is linked to other data and cannot be changed that way.' });
+      if (/CHECK constraint failed/.test(msg)) return sendJson(res, 400, { error: 'Some values are outside the allowed range.' });
+      console.error(`[${new Date().toISOString()}] ${ctx.method} ${url.pathname}`, err);
+      sendJson(res, 500, { error: 'Something went wrong on the server. Please try again.' });
+    }
+  }
+
+  function serveStatic(req: IncomingMessage, res: ServerResponse, url: URL) {
+    if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
+    let rel: string;
+    try { rel = decodeURIComponent(url.pathname); } catch { res.writeHead(400); return res.end(); }
+    const file = path.normalize(path.join(cfg.publicDir, rel));
+    const inside = file.startsWith(cfg.publicDir + path.sep);
+    const target = inside && fs.existsSync(file) && fs.statSync(file).isFile() ? file : null;
+    if (!target && path.extname(rel)) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('Not found'); }
+    const send = target ?? path.join(cfg.publicDir, 'index.html'); // SPA fallback for client-side routes
+    const ext = path.extname(send).toLowerCase();
+    const isAsset = rel.startsWith('/assets/') || rel.startsWith('/images/') || rel.startsWith('/media/');
+    res.writeHead(200, {
+      'Content-Type': STATIC_TYPES[ext] ?? 'application/octet-stream',
+      'Cache-Control': ext === '.html' ? 'no-cache' : isAsset ? 'public, max-age=86400' : 'public, max-age=3600',
+    });
+    if (req.method === 'HEAD') return res.end();
+    fs.createReadStream(send).pipe(res);
+  }
+
+  return async function handler(req: IncomingMessage, res: ServerResponse) {
+    securityHeaders(res, cfg.cookieSecure);
+    let url: URL;
+    try { url = new URL(req.url ?? '/', 'http://localhost'); } catch { res.writeHead(400); return res.end(); }
+    if (url.pathname.startsWith('/api/')) return handleApi(req, res, url);
+    return serveStatic(req, res, url);
+  };
+}

@@ -1,0 +1,351 @@
+import { after, before, describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Client, as, startServer, tinyPdfBase64, type TestServer } from './helpers.ts';
+import { all, currentSession, get, today } from '../server/db.ts';
+import { runAllJobs } from '../server/services/automation.ts';
+
+let s: TestServer;
+before(async () => { s = await startServer({ loginMaxAttempts: 5 }); });
+after(async () => { await s.close(); });
+
+const demoStudentId = () => get<{ id: number }>(s.db, `SELECT sp.id FROM student_profiles sp JOIN users u ON u.id = sp.user_id WHERE u.username = 'student'`)!.id;
+const otherStudentId = () => get<{ id: number }>(s.db, `SELECT sp.id FROM student_profiles sp JOIN users u ON u.id = sp.user_id JOIN classes c ON c.id = sp.class_id WHERE c.grade = 9 LIMIT 1`)!.id;
+
+describe('security basics', () => {
+  test('security headers are set', async () => {
+    const r = await fetch(s.base + '/api/health');
+    assert.equal(r.headers.get('x-frame-options'), 'DENY');
+    assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
+    assert.match(r.headers.get('content-security-policy') ?? '', /script-src 'self'/);
+  });
+
+  test('login sets an HttpOnly SameSite cookie and never returns the hash', async () => {
+    const r = await fetch(s.base + '/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: 'admin', password: 'Admin@2026' }) });
+    const cookie = r.headers.get('set-cookie') ?? '';
+    assert.match(cookie, /HttpOnly/);
+    assert.match(cookie, /SameSite=Strict/);
+    const body = await r.json();
+    assert.equal(body.user.password_hash, undefined);
+  });
+
+  test('wrong password is rejected; repeated failures are rate limited', async () => {
+    const c = new Client(s.base);
+    for (let i = 0; i < 5; i++) assert.equal((await c.login('usman.raza', 'wrong')).status, 401);
+    const blocked = await c.login('usman.raza', 'Demo@2026');
+    assert.equal(blocked.status, 429);
+    assert.ok(get(s.db, `SELECT 1 FROM activity_logs WHERE action = 'login_failed'`));
+  });
+
+  test('mutations need the CSRF token and same origin', async () => {
+    const c = await as(s.base, 'admin');
+    assert.equal((await c.post('/api/notifications/read-all', {}, { 'x-csrf-token': '' })).status, 403);
+    assert.equal((await c.post('/api/notifications/read-all', {}, { origin: 'https://evil.example' })).status, 403);
+    assert.equal((await c.post('/api/notifications/read-all')).status, 200);
+  });
+
+  test('non-JSON bodies are refused', async () => {
+    const r = await fetch(s.base + '/api/public/contact', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'name=x' });
+    assert.equal(r.status, 415);
+  });
+
+  test('SQL injection in search is treated as text', async () => {
+    const c = await as(s.base, 'admin');
+    const r = await c.get(`/api/admin/students?q=${encodeURIComponent("' OR 1=1 --")}`);
+    assert.equal(r.status, 200);
+    assert.equal(r.data.length, 0);
+  });
+
+  test('logout ends the session', async () => {
+    const c = await as(s.base, 'parent');
+    assert.equal((await c.post('/api/auth/logout')).status, 200);
+    assert.equal((await c.get('/api/parent/children')).status, 401);
+  });
+});
+
+describe('role-based access', () => {
+  test('students and parents cannot reach admin or staff APIs', async () => {
+    for (const role of ['student', 'parent']) {
+      const c = await as(s.base, role);
+      assert.equal((await c.get('/api/admin/overview')).status, 403);
+      assert.equal((await c.get('/api/staff/classes')).status, 403);
+    }
+    assert.equal((await new Client(s.base).get('/api/admin/overview')).status, 401);
+  });
+
+  test('student only sees own report card', async () => {
+    const c = await as(s.base, 'student');
+    const exam = get<{ id: number }>(s.db, `SELECT e.id FROM examinations e JOIN student_profiles sp ON sp.class_id = e.class_id WHERE sp.id = ? AND e.status = 'published'`, demoStudentId())!;
+    assert.equal((await c.get(`/api/report-card?exam_id=${exam.id}&student_id=${demoStudentId()}`)).status, 200);
+    assert.equal((await c.get(`/api/report-card?exam_id=${exam.id}&student_id=${otherStudentId()}`)).status, 403);
+  });
+
+  test('student cannot see unpublished results', async () => {
+    const c = await as(s.base, 'student');
+    const r = await c.get('/api/student/results');
+    assert.ok(r.data.every((x: any) => x.exam.status === 'published'));
+    const unpub = get<{ id: number }>(s.db, `SELECT e.id FROM examinations e JOIN student_profiles sp ON sp.class_id = e.class_id WHERE sp.id = ? AND e.status = 'marking'`, demoStudentId())!;
+    assert.equal((await c.get(`/api/report-card?exam_id=${unpub.id}&student_id=${demoStudentId()}`)).status, 403);
+  });
+
+  test('parent sees linked children only', async () => {
+    const c = await as(s.base, 'parent');
+    const kids = (await c.get('/api/parent/children')).data;
+    assert.equal(kids.length, 2);
+    assert.equal((await c.get(`/api/parent/children/${kids[0].id}/attendance`)).status, 200);
+    assert.equal((await c.get(`/api/parent/children/${otherStudentId()}/attendance`)).status, 403);
+  });
+
+  test('teacher is limited to assigned classes and subjects', async () => {
+    const c = await as(s.base, 'teacher');
+    const classes = (await c.get('/api/staff/classes')).data;
+    const mine = new Set(classes.map((x: any) => x.id));
+    const g9 = all<{ id: number }>(s.db, 'SELECT id FROM classes').map((x) => x.id).find((id) => !mine.has(id))!;
+    assert.ok(g9, 'teacher should not be assigned to every class');
+    const outsider = get<{ id: number }>(s.db, 'SELECT id FROM student_profiles WHERE class_id = ? LIMIT 1', g9)!.id;
+    assert.equal((await c.get(`/api/staff/attendance?class_id=${g9}`)).status, 403);
+    assert.equal((await c.get(`/api/staff/students/${outsider}`)).status, 403);
+    // marks for a subject in her class she does not teach (Urdu in Class 5)
+    const c5 = get<{ id: number }>(s.db, 'SELECT id FROM classes WHERE grade = 5')!.id;
+    const urdu = get<{ id: number }>(s.db, `SELECT id FROM subjects WHERE name = 'Urdu'`)!.id;
+    const exam = get<{ id: number }>(s.db, `SELECT id FROM examinations WHERE class_id = ? AND status = 'marking'`, c5)!.id;
+    assert.equal((await c.get(`/api/staff/exams/${exam}/marks?subject_id=${urdu}`)).status, 403);
+    // admin grants all-class permission → access allowed
+    const admin = await as(s.base, 'admin');
+    const tid = get<{ id: number }>(s.db, `SELECT tp.id FROM teacher_profiles tp JOIN users u ON u.id = tp.user_id WHERE u.username = 'teacher'`)!.id;
+    const t = (await admin.get('/api/admin/teachers')).data.find((x: any) => x.id === tid);
+    await admin.put(`/api/admin/teachers/${tid}`, { ...t, can_manage_all_classes: true });
+    assert.equal((await c.get(`/api/staff/attendance?class_id=${g9}`)).status, 200);
+    await admin.put(`/api/admin/teachers/${tid}`, { ...t, can_manage_all_classes: false });
+    assert.equal((await c.get(`/api/staff/attendance?class_id=${g9}`)).status, 403);
+  });
+
+  test('deactivated accounts cannot sign in', async () => {
+    const admin = await as(s.base, 'admin');
+    const sid = otherStudentId();
+    const u = get<{ username: string }>(s.db, 'SELECT u.username FROM users u JOIN student_profiles sp ON sp.user_id = u.id WHERE sp.id = ?', sid)!;
+    assert.equal((await admin.post(`/api/admin/students/${sid}/deactivate`)).status, 200);
+    assert.equal((await new Client(s.base).login(u.username, 'Demo@2026')).status, 401);
+    await admin.post(`/api/admin/students/${sid}/activate`);
+    assert.equal((await new Client(s.base).login(u.username, 'Demo@2026')).status, 200);
+  });
+});
+
+describe('admissions workflow', () => {
+  test('invalid applications are rejected server-side', async () => {
+    const r = await new Client(s.base).post('/api/public/admissions', { student_name: '', class_grade: 12 });
+    assert.equal(r.status, 400);
+    assert.ok(r.data.details.student_name && r.data.details.class_grade);
+  });
+
+  test('disguised uploads are refused', async () => {
+    const r = await new Client(s.base).post('/api/public/admissions', {
+      student_name: 'Test Child', guardian_name: 'Test Parent', date_of_birth: '2017-03-03', gender: 'female', class_grade: 3,
+      guardian_phone: '0300-1112223', address: 'House 9, Street 9, Town', document: { name: 'evil.pdf', data: Buffer.from('<script>alert(1)</script>').toString('base64') },
+    });
+    assert.equal(r.status, 400);
+  });
+
+  test('submit → track → approve → enrol; never automatic', async () => {
+    const pub = new Client(s.base);
+    const r = await pub.post('/api/public/admissions', {
+      student_name: 'Noor Fatima', guardian_name: 'Asad Ali', date_of_birth: '2018-06-15', gender: 'female', class_grade: 2,
+      guardian_phone: '0300-9876543', email: 'asad@example.com', address: 'House 5, Street 3, Sample Town', document: { name: 'b-form.pdf', data: tinyPdfBase64() },
+    });
+    assert.equal(r.status, 200);
+    const ref = r.data.reference_no;
+    assert.match(ref, /^APS-\d{4}-[A-Z2-9]{6}$/);
+    const before = get<{ c: number }>(s.db, `SELECT COUNT(*) c FROM users WHERE full_name = 'Noor Fatima'`)!.c;
+    assert.equal(before, 0, 'no account created on submission');
+
+    assert.equal((await pub.post('/api/public/admissions/track', { reference_no: ref, guardian_phone: '0300-0000000' })).status, 404);
+    const t = await pub.post('/api/public/admissions/track', { reference_no: ref, guardian_phone: '03009876543' });
+    assert.equal(t.data.status, 'pending');
+    assert.equal(t.data.guardian_phone, undefined, 'tracking does not leak personal data');
+
+    const admin = await as(s.base, 'admin');
+    const app = (await admin.get('/api/admin/admissions?status=pending')).data.find((a: any) => a.reference_no === ref);
+    assert.ok(app);
+    const note = get(s.db, `SELECT 1 FROM notifications WHERE type = 'admission' AND dedupe_key = ?`, `adm-new:${app.id}`);
+    assert.ok(note, 'admins notified');
+    const doc = await fetch(`${s.base}/api/admin/admissions/${app.id}/document`, { headers: { cookie: admin.cookie } });
+    assert.equal(doc.headers.get('content-type'), 'application/pdf');
+    assert.equal((await pub.get(`/api/admin/admissions/${app.id}/document`)).status, 401);
+
+    assert.equal((await admin.post(`/api/admin/admissions/${app.id}/enroll`, {})).status, 400, 'cannot enrol before approval');
+    assert.equal((await admin.post(`/api/admin/admissions/${app.id}/decision`, { status: 'rejected', remarks: '' })).status, 400, 'reject needs reason');
+    assert.equal((await admin.post(`/api/admin/admissions/${app.id}/decision`, { status: 'approved', remarks: 'Welcome' })).status, 200);
+    const e = await admin.post(`/api/admin/admissions/${app.id}/enroll`, { create_parent: true });
+    assert.equal(e.status, 200);
+    assert.ok(e.data.student.username && e.data.student.password && e.data.parent.password);
+
+    const newStudent = new Client(s.base);
+    assert.equal((await newStudent.login(e.data.student.username, e.data.student.password)).status, 200);
+    assert.equal((await newStudent.get('/api/student/profile')).data.class_name, 'Class 2');
+    const newParent = await new Client(s.base);
+    await newParent.login(e.data.parent.username, e.data.parent.password);
+    assert.equal((await newParent.get('/api/parent/children')).data.length, 1);
+    assert.equal((await pub.post('/api/public/admissions/track', { reference_no: ref, guardian_phone: '0300-9876543' })).data.status, 'enrolled');
+  });
+});
+
+describe('attendance automation', () => {
+  test('marking updates summaries and flags low attendance with notifications', async () => {
+    const admin = await as(s.base, 'admin');
+    const sess = currentSession(s.db);
+    const c3 = get<{ id: number }>(s.db, 'SELECT id FROM classes WHERE grade = 3')!.id;
+    const kids = all<{ id: number }>(s.db, `SELECT sp.id FROM student_profiles sp JOIN users u ON u.id = sp.user_id WHERE sp.class_id = ? AND u.is_active = 1 ORDER BY roll_no`, c3);
+    const target = kids[0].id;
+    const t = today(s.db);
+    assert.equal((await admin.post('/api/staff/attendance', { class_id: c3, date: '2099-01-01', entries: [] })).status, 400, 'no future dates');
+    // mark the target absent for the last 25 dates already in the register
+    const dates = all<{ date: string }>(s.db, 'SELECT DISTINCT date FROM attendance_records WHERE class_id = ? ORDER BY date DESC LIMIT 25', c3).map((d) => d.date);
+    let flagged = 0;
+    for (const d of [t, ...dates]) {
+      const r = await admin.post('/api/staff/attendance', { class_id: c3, date: d, entries: kids.map((k) => ({ student_id: k.id, status: k.id === target ? 'absent' : 'present' })) });
+      assert.equal(r.status, 200);
+      flagged += r.data.flagged;
+    }
+    const sum = get<any>(s.db, 'SELECT * FROM attendance_summaries WHERE student_id = ? AND session_id = ?', target, sess.id);
+    assert.ok(sum.percentage < 75 && sum.below_threshold === 1);
+    assert.ok(flagged >= 1);
+    assert.ok(get(s.db, `SELECT 1 FROM notifications WHERE type = 'attendance' AND dedupe_key LIKE ?`, `att-low:${target}:%`));
+    // a student from another class cannot be smuggled into this register
+    assert.equal((await admin.post('/api/staff/attendance', { class_id: c3, date: t, entries: [{ student_id: otherStudentId(), status: 'present' }] })).status, 400);
+  });
+});
+
+describe('examinations', () => {
+  test('marks are validated, totals/grades computed, publishing notifies', async () => {
+    const teacher = await as(s.base, 'teacher');
+    const c5 = get<{ id: number }>(s.db, 'SELECT id FROM classes WHERE grade = 5')!.id;
+    const english = get<{ id: number }>(s.db, `SELECT id FROM subjects WHERE name = 'English'`)!.id;
+    const exam = get<{ id: number }>(s.db, `SELECT id FROM examinations WHERE class_id = ? AND status = 'scheduled'`, c5)!.id;
+    const sid = demoStudentId();
+    assert.equal((await teacher.post(`/api/staff/exams/${exam}/marks`, { subject_id: english, marks: [{ student_id: sid, marks_obtained: 101 }] })).status, 400);
+    assert.equal((await teacher.post(`/api/staff/exams/${exam}/marks`, { subject_id: english, marks: [{ student_id: sid, marks_obtained: 87 }] })).status, 200);
+    const card = (await teacher.get(`/api/report-card?exam_id=${exam}&student_id=${sid}`)).data;
+    assert.equal(card.total_obtained, 87);
+    assert.equal(card.grade, 'A');
+    assert.equal(card.complete, false);
+
+    assert.equal((await teacher.post(`/api/admin/exams/${exam}/publish`)).status, 403, 'teachers cannot publish');
+    const admin = await as(s.base, 'admin');
+    const pub = await admin.post(`/api/admin/exams/${exam}/publish`);
+    assert.equal(pub.status, 200);
+    assert.ok(pub.data.notified >= 2);
+    const student = await as(s.base, 'student');
+    const notes = (await student.get('/api/notifications')).data.items;
+    assert.ok(notes.some((n: any) => n.type === 'result' && n.title.includes('Final Term')));
+    const parent = await as(s.base, 'parent');
+    assert.ok((await parent.get('/api/notifications')).data.items.some((n: any) => n.type === 'result'));
+    assert.equal((await teacher.post(`/api/staff/exams/${exam}/marks`, { subject_id: english, marks: [{ student_id: sid, marks_obtained: 80 }] })).status, 403, 'locked after publishing');
+  });
+});
+
+describe('homework', () => {
+  test('teacher creates, student submits, teacher grades', async () => {
+    const teacher = await as(s.base, 'teacher');
+    const c5 = get<{ id: number }>(s.db, 'SELECT id FROM classes WHERE grade = 5')!.id;
+    const english = get<{ id: number }>(s.db, `SELECT id FROM subjects WHERE name = 'English'`)!.id;
+    const due = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
+    const r = await teacher.post('/api/staff/assignments', { class_id: c5, subject_id: english, title: 'Poem recitation notes', description: 'Write notes', due_date: due, max_marks: 10 });
+    assert.equal(r.status, 200);
+    const student = await as(s.base, 'student');
+    assert.equal((await student.post(`/api/student/assignments/${r.data.id}/submit`, { content: 'My notes on the poem.' })).status, 200);
+    const subs = (await teacher.get(`/api/staff/assignments/${r.data.id}/submissions`)).data.rows.find((x: any) => x.id);
+    assert.equal((await teacher.post(`/api/staff/submissions/${subs.id}/grade`, { marks: 11 })).status, 400);
+    assert.equal((await teacher.post(`/api/staff/submissions/${subs.id}/grade`, { marks: 9, feedback: 'Great' })).status, 200);
+    const mine = (await student.get('/api/student/assignments')).data.find((a: any) => a.id === r.data.id);
+    assert.equal(mine.state, 'graded');
+    assert.equal((await student.post(`/api/student/assignments/${r.data.id}/submit`, { content: 'changing after grade' })).status, 400);
+  });
+});
+
+describe('fees', () => {
+  test('payments update balance/status and cannot exceed the balance', async () => {
+    const admin = await as(s.base, 'admin');
+    const fee = get<any>(s.db, `SELECT * FROM fee_records WHERE status IN ('unpaid','overdue') AND amount_paid = 0 LIMIT 1`)!;
+    assert.equal((await admin.post(`/api/admin/fees/${fee.id}/payments`, { amount: fee.amount + 1, method: 'cash' })).status, 400);
+    const p1 = await admin.post(`/api/admin/fees/${fee.id}/payments`, { amount: 1000, method: 'cash' });
+    assert.equal(p1.status, 200);
+    assert.match(p1.data.receipt_no, /^RCP-/);
+    const p2 = await admin.post(`/api/admin/fees/${fee.id}/payments`, { amount: fee.amount - 1000, method: 'online' });
+    assert.equal(p2.data.status, 'paid');
+    assert.equal(p2.data.balance, 0);
+    assert.equal((await admin.post(`/api/admin/fees/${fee.id}/payments`, { amount: 1, method: 'cash' })).status, 400);
+  });
+
+  test('bulk generation skips duplicates', async () => {
+    const admin = await as(s.base, 'admin');
+    const c1 = get<{ id: number }>(s.db, 'SELECT id FROM classes WHERE grade = 1')!.id;
+    const body = { class_id: c1, title: 'Annual Function Fee', period: '2026-12', amount: 500, due_date: '2026-12-20' };
+    const a = await admin.post('/api/admin/fees/generate', body);
+    const b = await admin.post('/api/admin/fees/generate', body);
+    assert.ok(a.data.created > 0);
+    assert.equal(b.data.created, 0);
+  });
+});
+
+describe('timetable', () => {
+  test('teacher and room clashes are detected', async () => {
+    const admin = await as(s.base, 'admin');
+    const slot = get<any>(s.db, 'SELECT * FROM timetables WHERE teacher_id IS NOT NULL LIMIT 1')!;
+    const otherClass = get<any>(s.db, `SELECT cs.class_id, cs.subject_id FROM class_subjects cs WHERE cs.class_id != ? LIMIT 1`, slot.class_id)!;
+    const r = await admin.post('/api/admin/timetable', { ...otherClass, teacher_id: slot.teacher_id, day_of_week: slot.day_of_week, start_time: slot.start_time, end_time: slot.end_time, room: slot.room });
+    assert.equal(r.status, 409);
+    const kinds = r.data.details.conflicts.map((c: any) => c.kind);
+    assert.ok(kinds.includes('teacher') && kinds.includes('room') && kinds.includes('class'));
+    assert.equal((await admin.get('/api/admin/timetable/conflicts')).data.length, 0);
+  });
+});
+
+describe('notices, notifications, exports, automation', () => {
+  test('announcements notify the right audience', async () => {
+    const admin = await as(s.base, 'admin');
+    const r = await admin.post('/api/admin/announcements', { title: 'Parents only notice', body: 'Meeting details here', category: 'meeting', audience: 'parents', is_public: false });
+    assert.equal(r.status, 200);
+    const parent = await as(s.base, 'parent');
+    const student = await as(s.base, 'student');
+    assert.ok((await parent.get('/api/announcements')).data.some((a: any) => a.id === r.data.id));
+    assert.ok(!(await student.get('/api/announcements')).data.some((a: any) => a.id === r.data.id));
+    assert.ok(!(await new Client(s.base).get('/api/public/notices')).data.items.some((a: any) => a.id === r.data.id), 'not public');
+    const n = (await parent.get('/api/notifications')).data;
+    const mine = n.items.find((x: any) => x.title === 'Parents only notice');
+    assert.ok(mine && !mine.read_at);
+    await parent.post(`/api/notifications/${mine.id}/read`);
+    assert.ok((await parent.get('/api/notifications')).data.items.find((x: any) => x.id === mine.id).read_at);
+  });
+
+  test('CSV export works for admins only', async () => {
+    const admin = await as(s.base, 'admin');
+    const r = await fetch(`${s.base}/api/admin/export/students`, { headers: { cookie: admin.cookie } });
+    assert.match(r.headers.get('content-type') ?? '', /text\/csv/);
+    assert.match(r.headers.get('content-disposition') ?? '', /attachment/);
+    const text = await r.text();
+    assert.ok(text.split('\n').length > 60);
+    assert.equal((await (await as(s.base, 'teacher')).get('/api/admin/export/students')).status, 403);
+  });
+
+  test('automation jobs are idempotent (no duplicate notifications)', () => {
+    runAllJobs(s.db);
+    const n1 = get<{ c: number }>(s.db, 'SELECT COUNT(*) c FROM notifications')!.c;
+    const out = runAllJobs(s.db);
+    const n2 = get<{ c: number }>(s.db, 'SELECT COUNT(*) c FROM notifications')!.c;
+    assert.ok(out.every((o) => o.status === 'ok'));
+    assert.equal(n2, n1);
+  });
+
+  test('password change works and old password stops working', async () => {
+    const c = await as(s.base, 'parent');
+    assert.equal((await c.post('/api/auth/change-password', { current_password: 'nope', new_password: 'NewPass123' })).status, 400);
+    assert.equal((await c.post('/api/auth/change-password', { current_password: 'Parent@2026', new_password: 'weak' })).status, 400);
+    assert.equal((await c.post('/api/auth/change-password', { current_password: 'Parent@2026', new_password: 'NewPass123' })).status, 200);
+    assert.equal((await new Client(s.base).login('parent', 'Parent@2026')).status, 401);
+    assert.equal((await new Client(s.base).login('parent', 'NewPass123')).status, 200);
+  });
+
+  test('every state-changing admin action is audited', () => {
+    const actions = new Set(all<{ action: string }>(s.db, 'SELECT DISTINCT action FROM activity_logs').map((r) => r.action));
+    for (const a of ['login', 'enroll', 'publish', 'record_payment', 'mark', 'export', 'deactivate', 'change_password']) assert.ok(actions.has(a), `missing audit for ${a}`);
+  });
+});
