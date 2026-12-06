@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { PhotoControls } from '../../components/photo';
+import { BulkPhotoUpload, PhotoControls } from '../../components/photo';
 import { LuArrowLeft, LuPrinter } from 'react-icons/lu';
 import { useApi } from '../../lib/hooks';
 import { useLocation } from '../../lib/router';
@@ -7,7 +7,7 @@ import { fmtDate, initials } from '../../lib/format';
 import { Button, Loader, ErrorNote } from '../../components/ui';
 
 /** Toolbar + A4 print rules (loaded as a same-origin stylesheet because the CSP blocks inline styles). */
-function PrintShell({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
+function PrintShell({ title, hint, children, tools }: { title: string; hint: string; children: ReactNode; tools?: ReactNode }) {
   useEffect(() => {
     const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: '/print-a4.css' });
     document.head.appendChild(link);
@@ -23,6 +23,7 @@ function PrintShell({ title, hint, children }: { title: string; hint: string; ch
           <Button className="ml-auto" icon={LuPrinter} onClick={() => window.print()}>Print / Save PDF</Button>
         </div>
       </div>
+      {tools && <div className="no-print mx-auto max-w-[900px] px-4 pt-4">{tools}</div>}
       <main className="mx-auto max-w-[900px] p-4 print:max-w-none print:p-0">{children}</main>
     </div>
   );
@@ -33,15 +34,17 @@ export function IdCardsPrint() {
   const { search } = useLocation();
   const q = search.get('class_id') ? `?class_id=${search.get('class_id')}` : '';
   const { data, error, loading } = useApi<any>(`/api/admin/id-cards${q}`);
+  const [bulk, setBulk] = useState<Record<number, string>>({});
   if (loading) return <Loader full label="Preparing ID cards…" />;
   if (error) return <div className="p-6"><ErrorNote error={error} /></div>;
   const { students, session, school } = data;
   const valid = fmtDate(session.end_date, { month: 'short', year: 'numeric' });
   return (
-    <PrintShell title={`ID cards · ${students.length} students`} hint={`A4 portrait · 10 per page · ${students.filter((x: any) => x.photo_url).length} with photo — click “Upload photo” under a card`}>
+    <PrintShell title={`ID cards · ${students.length} students`} hint={`A4 portrait · 10 per page · ${students.filter((x: any) => x.photo_url || bulk[x.id]).length} with photo`}
+      tools={<div className="flex flex-wrap items-start gap-3"><BulkPhotoUpload students={students} onDone={(u) => setBulk((b) => ({ ...b, ...u }))} /><p className="max-w-md pt-1 text-xs text-slate-500">Pick many photos from a folder at once — name each file with the admission number (e.g. APS-2026-0001.jpg) or roll number. Or use “Upload photo” under any card.</p></div>}>
       {!students.length ? <p className="p-6 text-center text-slate-500">No students in this class.</p> : (
         <div className="idcard-grid">
-          {students.map((s: any) => <IdCard key={s.id} s={s} valid={valid} phone={school.phone} />)}
+          {students.map((s: any) => <IdCard key={`${s.id}-${bulk[s.id] ?? ''}`} s={bulk[s.id] ? { ...s, photo_url: bulk[s.id] } : s} valid={valid} phone={school.phone} />)}
         </div>
       )}
     </PrintShell>
