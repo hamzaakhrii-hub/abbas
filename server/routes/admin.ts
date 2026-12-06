@@ -13,6 +13,8 @@ import { attendanceSettings } from '../services/attendance.ts';
 import { challanData, challanIdsFor, challanSettings, createFee, validateItems } from '../services/challan.ts';
 import { publicStats, schoolInfo } from './public.ts';
 import { mediaDirOf } from '../config.ts';
+import { backupName, emailBackup, getBackupDir, listBackups, snapshot } from '../services/backup.ts';
+import { mailEnabled, mailProvider, sendMail } from '../lib/mailer.ts';
 import { ANNOUNCEMENT_CATEGORIES, AUDIENCES, GALLERY_CATEGORIES, PAYMENT_METHODS, type GradeRule } from '../../shared/school.ts';
 import { EMAIL_RE, PHONE_RE, TIME_RE, isValidDate, str } from '../../shared/validation.ts';
 
@@ -284,6 +286,37 @@ export function adminRoutes() {
     run(ctx.db, 'DELETE FROM teacher_assignments WHERE id = ?', int(ctx.params.id));
     audit(ctx, 'unassign', 'teacher_assignment', int(ctx.params.id));
     return { ok: true };
+  });
+
+  // ---------------- backup & email ----------------
+  r.get('/backups', admin, (ctx) => ({
+    backups: listBackups(), folder: getBackupDir(), email: { enabled: mailEnabled(), provider: mailProvider(), to: schoolInfo(ctx.db).email },
+    last_email: getSetting(ctx.db, 'backup_email', null),
+  }));
+  r.get('/backups/download', admin, (ctx) => {
+    const buf = snapshot(ctx.db);
+    audit(ctx, 'download_backup', 'system', null);
+    return new RawResponse(buf, { 'Content-Type': 'application/gzip', 'Content-Disposition': `attachment; filename="${backupName(today(ctx.db))}"` });
+  });
+  r.get('/backups/:name', admin, (ctx) => {
+    const name = path.basename(ctx.params.name);
+    const b = listBackups().find((x) => x.name === name);
+    if (!b) throw notFound('Backup not found.');
+    audit(ctx, 'download_backup', 'system', null, { name });
+    return new RawResponse(fs.readFileSync(path.join(getBackupDir(), name)), { 'Content-Type': 'application/gzip', 'Content-Disposition': `attachment; filename="${name}"` });
+  });
+  r.post('/backups/email', admin, async (ctx) => {
+    const res = await emailBackup(ctx.db);
+    if (!res.ok) throw bad(res.error ?? 'Could not send the backup.');
+    audit(ctx, 'email_backup', 'system', null);
+    return { ok: true };
+  });
+  r.post('/email/test', admin, async (ctx) => {
+    if (!mailEnabled()) throw bad('Email is not set up yet. Follow the steps on this page first.');
+    const to = schoolInfo(ctx.db).email;
+    const res = await sendMail({ to, subject: 'Test email from your school website', text: 'Assalam-o-Alaikum!\n\nIf you can read this, the school website can send emails. Password-reset links, website messages, new admission alerts and weekly backups will now arrive by email.' });
+    if (!res.ok) throw bad(`The email could not be sent: ${res.error}`);
+    return { ok: true, to };
   });
 
   // ---------------- admissions ----------------

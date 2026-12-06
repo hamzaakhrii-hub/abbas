@@ -5,7 +5,7 @@ import { ToastProvider, Loader, TopProgress } from './components/ui';
 import { PublicLayout, SiteProvider } from './pages/public/PublicLayout';
 import { AboutPage, AcademicsPage, ClassDetailPage, ClassesPage, ContactPage, GalleryPage, HomePage, NoticesPage, NotFoundPage, PrivacyPage } from './pages/public/pages';
 import { AdmissionsPage } from './pages/public/Admissions';
-import { LoginPage } from './pages/public/Login';
+import { ForgotPasswordPage, LoginPage, ResetPasswordPage } from './pages/public/Login';
 import { DashboardApp } from './pages/dashboard/DashboardApp';
 import { ChallanPage } from './pages/challan/ChallanPage';
 
@@ -22,7 +22,7 @@ const PUBLIC: [string, (p: Record<string, string>) => ReactNode][] = [
   ['/privacy', () => <PrivacyPage />],
 ];
 
-const TITLES: Record<string, string> = { '/challan/batch': 'Fee challans', '/about': 'About Us', '/academics': 'Academics', '/classes': 'Classes', '/admissions': 'Admissions', '/notices': 'Notice Board', '/gallery': 'Gallery', '/contact': 'Contact Us', '/privacy': 'Privacy Policy', '/login': 'Sign in' };
+const TITLES: Record<string, string> = { '/challan/batch': 'Fee challans', '/about': 'About Us', '/academics': 'Academics', '/classes': 'Classes', '/admissions': 'Admissions', '/notices': 'Notice Board', '/gallery': 'Gallery', '/contact': 'Contact Us', '/privacy': 'Privacy Policy', '/login': 'Sign in', '/forgot-password': 'Forgot password', '/reset-password': 'Choose a new password' };
 
 function Routes() {
   const { path } = useLocation();
@@ -42,6 +42,8 @@ function Routes() {
   }, [loading, user, isDashboard, role, path]);
 
   if (path === '/login') return <LoginPage />;
+  if (path === '/forgot-password') return <ForgotPasswordPage />;
+  if (path === '/reset-password') return <ResetPasswordPage />;
   if (path.startsWith('/challan/')) {
     if (loading) return <Loader full label="Preparing challan…" />;
     if (!user) { navigate(`/login?next=${encodeURIComponent(path)}`, { replace: true }); return null; }

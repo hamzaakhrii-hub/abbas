@@ -1,11 +1,23 @@
+import crypto from 'node:crypto';
 import { get, run } from '../db.ts';
+import { mailEnabled, sendMail } from '../lib/mailer.ts';
+import type { Ctx } from '../lib/http.ts';
 import { Router, HttpError, bad } from '../lib/http.ts';
 import { RateLimiter } from '../lib/security.ts';
 import { burnTime, createSession, destroySession, hashPassword, requireAuth, verifyPassword } from '../lib/auth.ts';
 import { audit } from '../lib/util.ts';
 import { passwordProblem, str } from '../../shared/validation.ts';
 
-export function authRoutes(perAccount: RateLimiter, perIp: RateLimiter) {
+const sha = (s: string) => crypto.createHash('sha256').update(s).digest('hex');
+/** Public address of the site, used in emailed links. */
+export function siteOrigin(ctx: Ctx): string {
+  if (ctx.cfg.appOrigin) return ctx.cfg.appOrigin.replace(/\/$/, '');
+  const host = String(ctx.req.headers['x-forwarded-host'] ?? ctx.req.headers.host ?? 'localhost').split(',')[0].trim();
+  const proto = String(ctx.req.headers['x-forwarded-proto'] ?? (host.startsWith('localhost') ? 'http' : 'https')).split(',')[0].trim();
+  return `${proto}://${host}`;
+}
+
+export function authRoutes(perAccount: RateLimiter, perIp: RateLimiter, resetLimiter?: RateLimiter) {
   const r = new Router('/api/auth');
 
   r.post('/login', (ctx) => {
@@ -54,6 +66,45 @@ export function authRoutes(perAccount: RateLimiter, perIp: RateLimiter) {
     run(ctx.db, `UPDATE users SET password_hash = ?, updated_at = datetime('now') WHERE id = ?`, hashPassword(next), ctx.user!.id);
     run(ctx.db, 'DELETE FROM auth_sessions WHERE user_id = ? AND id != ?', ctx.user!.id, ctx.sessionId);
     audit(ctx, 'change_password', 'user', ctx.user!.id);
+    return { ok: true };
+  });
+
+  // ---------------- forgotten password (by email) ----------------
+  r.get('/reset-available', () => ({ email: mailEnabled() }));
+
+  r.post('/forgot', async (ctx) => {
+    resetLimiter?.consume(`reset:${ctx.ip}`, 'Too many requests. Please try again later or contact the school office.');
+    const id = str(ctx.body?.identifier).toLowerCase().slice(0, 120);
+    if (!id) throw bad('Enter your username or email.', { identifier: 'Required.' });
+    if (!mailEnabled()) throw bad('Password reset by email is not switched on yet. Please ask the school office to reset your password.');
+    const u = get<any>(ctx.db, 'SELECT id, full_name, username, email, is_active FROM users WHERE username = ? OR email = ?', id, id);
+    // Same answer whether or not the account exists, so nobody can probe for usernames.
+    const generic = { ok: true, message: 'If this account has an email address, a reset link has been sent to it. The link works for 30 minutes.' };
+    if (!u || !u.is_active || !u.email) { burnTime(id); return generic; }
+    const recent = get<{ c: number }>(ctx.db, `SELECT COUNT(*) c FROM password_resets WHERE user_id = ? AND created_at > datetime('now','-1 hour')`, u.id)!.c;
+    if (recent >= 3) return generic;
+    const token = crypto.randomBytes(32).toString('base64url');
+    run(ctx.db, `INSERT INTO password_resets(user_id, token_hash, expires_at) VALUES (?, ?, datetime('now','+30 minutes'))`, u.id, sha(token));
+    const link = `${siteOrigin(ctx)}/reset-password?token=${token}`;
+    const sent = await sendMail({ to: u.email, subject: 'Reset your Abbas Public School password',
+      text: `Assalam-o-Alaikum ${u.full_name},\n\nSomeone (hopefully you) asked to reset the password for the account "${u.username}".\n\nOpen this link to choose a new password (valid for 30 minutes):\n${link}\n\nIf you did not ask for this, you can ignore this email — your password will not change.` });
+    if (!sent.ok) console.warn('[auth] reset email failed', sent.error);
+    run(ctx.db, 'INSERT INTO activity_logs(user_id, action, entity, details, ip) VALUES (?,?,?,?,?)', u.id, 'password_reset_requested', 'auth', sent.ok ? 'email sent' : 'email failed', ctx.ip);
+    return generic;
+  });
+
+  r.post('/reset', (ctx) => {
+    resetLimiter?.consume(`reset:${ctx.ip}`, 'Too many requests. Please try again later.');
+    const token = str(ctx.body?.token);
+    const next = String(ctx.body?.password ?? '');
+    const row = token ? get<any>(ctx.db, `SELECT id, user_id FROM password_resets WHERE token_hash = ? AND used_at IS NULL AND expires_at > datetime('now')`, sha(token)) : undefined;
+    if (!row) throw bad('This reset link is invalid or has expired. Please ask for a new one.');
+    const problem = passwordProblem(next);
+    if (problem) throw bad(problem, { password: problem });
+    run(ctx.db, `UPDATE users SET password_hash = ?, updated_at = datetime('now') WHERE id = ?`, hashPassword(next), row.user_id);
+    run(ctx.db, `UPDATE password_resets SET used_at = datetime('now') WHERE user_id = ? AND used_at IS NULL`, row.user_id);
+    run(ctx.db, 'DELETE FROM auth_sessions WHERE user_id = ?', row.user_id);
+    run(ctx.db, 'INSERT INTO activity_logs(user_id, action, entity, details, ip) VALUES (?,?,?,?,?)', row.user_id, 'password_reset', 'auth', 'by email link', ctx.ip);
     return { ok: true };
   });
 

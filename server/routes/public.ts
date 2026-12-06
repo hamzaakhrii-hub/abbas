@@ -5,6 +5,7 @@ import { audit, saveUpload } from '../lib/util.ts';
 import { validateAdmission, validateContact, str } from '../../shared/validation.ts';
 import { newReference, notifyNewAdmission } from '../services/accounts.ts';
 import { answer } from '../services/assistant.ts';
+import { sendMailLater } from '../lib/mailer.ts';
 import { SCHOOL } from '../../shared/school.ts';
 
 export function schoolInfo(db: DB, mapsUrl = '') {
@@ -95,6 +96,8 @@ export function publicRoutes(admissionLimiter: RateLimiter, contactLimiter: Rate
       ref, data.student_name, data.guardian_name, data.date_of_birth, data.gender, data.class_grade, data.previous_school,
       data.guardian_phone, data.email || null, data.address, doc?.storedName ?? null, doc?.originalName ?? null, session.id).id;
     notifyNewAdmission(ctx.db, id, ref, data.student_name, data.class_grade);
+    sendMailLater({ to: schoolInfo(ctx.db).email, subject: `New admission application ${ref} — Class ${data.class_grade}`,
+      text: `A new admission application has arrived.\n\nReference: ${ref}\nStudent: ${data.student_name}\nClass applied for: ${data.class_grade}\nParent/guardian: ${data.guardian_name}\nPhone: ${data.guardian_phone}\n\nReview it in Admin → Admissions.` });
     audit(ctx, 'submit', 'admission', id, { ref });
     return { reference_no: ref, status: 'pending' };
   });
@@ -117,6 +120,8 @@ export function publicRoutes(admissionLimiter: RateLimiter, contactLimiter: Rate
     const { data, errors } = validateContact(ctx.body ?? {});
     requireFields(errors);
     run(ctx.db, 'INSERT INTO contact_messages(name, email, phone, subject, message) VALUES (?,?,?,?,?)', data.name, data.email || null, data.phone || null, data.subject, data.message);
+    sendMailLater({ to: schoolInfo(ctx.db).email, replyTo: data.email || undefined, subject: `Website message: ${data.subject}`,
+      text: `New message from the school website.\n\nName: ${data.name}\nPhone: ${data.phone || '—'}\nEmail: ${data.email || '—'}\nSubject: ${data.subject}\n\n${data.message}\n\n(Also saved in Admin → Messages.)` });
     return { ok: true };
   });
 

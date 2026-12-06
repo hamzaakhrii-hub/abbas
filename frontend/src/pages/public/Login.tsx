@@ -1,8 +1,9 @@
-import { useState } from 'react';
-import { LuEye, LuEyeOff, LuLock, LuLogIn, LuUser, LuGraduationCap, LuShieldCheck, LuUsers, LuBookOpen } from 'react-icons/lu';
+import { useState, type FormEvent, type ReactNode } from 'react';
+import { LuEye, LuEyeOff, LuLock, LuLogIn, LuUser, LuMailCheck, LuKeyRound, LuCircleCheck, LuGraduationCap, LuShieldCheck, LuUsers, LuBookOpen } from 'react-icons/lu';
 import { Link, navigate, useLocation } from '../../lib/router';
 import { homeFor, useAuth } from '../../lib/auth';
 import { Alert, Button, cx } from '../../components/ui';
+import { post } from '../../lib/api';
 import { Logo } from '../../components/brand';
 import { useSite } from './PublicLayout';
 
@@ -65,7 +66,7 @@ export function LoginPage() {
             </div>
             {error && <Alert tone="red">{error}</Alert>}
             <Button type="submit" size="lg" className="w-full" loading={busy} icon={LuLogIn}>Sign in</Button>
-            <p className="text-center text-xs text-slate-500">Forgot your password? Please ask the school office to reset it.</p>
+            <p className="text-center text-sm"><Link to="/forgot-password" className="font-medium text-brand hover:underline">Forgot your password?</Link></p>
           </form>
           {site?.demo && <div className="mt-10 rounded-lg border border-dashed border-slate-300 bg-white p-4">
             <p className="text-xs font-semibold text-slate-500">Demo accounts (sample data)</p>
@@ -82,5 +83,97 @@ export function LoginPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+function AuthCard({ icon: Icon, title, subtitle, children }: { icon: typeof LuKeyRound; title: string; subtitle: string; children: ReactNode }) {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-mist px-4 py-12">
+      <div className="w-full max-w-md">
+        <Link to="/" className="mb-8 flex justify-center" aria-label="Abbas Public School home"><Logo /></Link>
+        <div className="card p-7 sm:p-8">
+          <span className="flex size-12 items-center justify-center rounded-2xl bg-ice text-2xl text-brand"><Icon /></span>
+          <h1 className="mt-4 font-display text-2xl font-bold text-navy">{title}</h1>
+          <p className="mt-1.5 text-sm text-slate-600">{subtitle}</p>
+          <div className="mt-6">{children}</div>
+        </div>
+        <p className="mt-6 text-center text-sm"><Link to="/login" className="text-brand hover:underline">← Back to sign in</Link></p>
+      </div>
+    </div>
+  );
+}
+
+export function ForgotPasswordPage() {
+  const [id, setId] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState('');
+  const [error, setError] = useState('');
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(''); setBusy(true);
+    try { const r = await post<{ message: string }>('/api/auth/forgot', { identifier: id }); setDone(r.message); }
+    catch (err: any) { setError(err.message); } finally { setBusy(false); }
+  };
+  return (
+    <AuthCard icon={LuKeyRound} title="Forgot your password?" subtitle="Enter your username or email. If your account has an email address, we’ll send you a link to choose a new password.">
+      {done ? (
+        <Alert tone="green" icon={LuMailCheck}>{done} Check your inbox (and the spam folder).</Alert>
+      ) : (
+        <form onSubmit={submit} className="space-y-4">
+          <div>
+            <label htmlFor="identifier" className="label">Username or email</label>
+            <div className="relative"><LuUser className="absolute top-1/2 left-3.5 -translate-y-1/2 text-slate-400" /><input id="identifier" autoComplete="username" value={id} onChange={(e) => setId(e.target.value)} className="input pl-10" /></div>
+          </div>
+          {error && <Alert tone="red">{error}</Alert>}
+          <Button type="submit" size="lg" className="w-full" loading={busy} disabled={!id.trim()}>Send reset link</Button>
+          <p className="text-center text-xs text-slate-500">No email on your account (most students)? Ask the school office — they can reset it for you.</p>
+        </form>
+      )}
+    </AuthCard>
+  );
+}
+
+export function ResetPasswordPage() {
+  const { search } = useLocation();
+  const token = search.get('token') ?? '';
+  const [pw, setPw] = useState('');
+  const [pw2, setPw2] = useState('');
+  const [show, setShow] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState('');
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError('');
+    if (pw !== pw2) { setError('The two passwords do not match.'); return; }
+    setBusy(true);
+    try { await post('/api/auth/reset', { token, password: pw }); setDone(true); }
+    catch (err: any) { setError(err.message); } finally { setBusy(false); }
+  };
+  if (done) return (
+    <AuthCard icon={LuCircleCheck} title="Password changed" subtitle="Your new password is ready. For safety, you have been signed out on every device.">
+      <Button size="lg" className="w-full" icon={LuLogIn} onClick={() => navigate('/login')}>Sign in now</Button>
+    </AuthCard>
+  );
+  return (
+    <AuthCard icon={LuLock} title="Choose a new password" subtitle="At least 8 characters, with a letter and a number.">
+      {!token ? <Alert tone="red">This link is incomplete. Please open the link from your email again, or ask for a new one.</Alert> : (
+        <form onSubmit={submit} className="space-y-4">
+          <div>
+            <label htmlFor="pw" className="label">New password</label>
+            <div className="relative">
+              <input id="pw" type={show ? 'text' : 'password'} autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} className="input pr-11" />
+              <button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? 'Hide password' : 'Show password'} className="absolute top-1/2 right-2 -translate-y-1/2 rounded-lg p-1.5 text-slate-400 hover:text-brand">{show ? <LuEyeOff /> : <LuEye />}</button>
+            </div>
+          </div>
+          <div>
+            <label htmlFor="pw2" className="label">Type it again</label>
+            <input id="pw2" type={show ? 'text' : 'password'} autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} className="input" />
+          </div>
+          {error && <Alert tone="red">{error} {/expired|invalid/i.test(error) && <Link to="/forgot-password" className="font-semibold underline">Get a new link</Link>}</Alert>}
+          <Button type="submit" size="lg" className="w-full" loading={busy} disabled={!pw || !pw2}>Save new password</Button>
+        </form>
+      )}
+    </AuthCard>
   );
 }

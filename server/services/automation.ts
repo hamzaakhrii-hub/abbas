@@ -5,6 +5,7 @@ import { addDays, adminIds, isoWeek, notify, studentUserIds } from '../lib/util.
 import { refreshAllFeeStatuses } from './fees.ts';
 import { alertLowAttendance, recomputeSummary } from './attendance.ts';
 import { scanConflicts } from './timetable.ts';
+import { backupJob } from './backup.ts';
 
 export function feeReminders(db: DB): string {
   const changed = refreshAllFeeStatuses(db);
@@ -90,6 +91,7 @@ export const JOBS: Record<string, (db: DB) => string> = {
   attendance_scan: attendanceScan,
   timetable_check: timetableCheck,
   housekeeping,
+  backup: backupJob,
 };
 
 export function runJob(db: DB, name: string): { job: string; status: string; summary: string } {

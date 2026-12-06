@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { setBackupDir } from './services/backup.ts';
 import path from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { DB } from './db.ts';
@@ -24,6 +25,7 @@ const STATIC_TYPES: Record<string, string> = {
 };
 
 export function createApp(db: DB, cfg: Config) {
+  setBackupDir(path.join(path.dirname(cfg.databaseFile), 'backups'));
   const m = cfg.loginWindowMinutes * 60_000;
   const limiters = {
     loginAccount: new RateLimiter(cfg.loginMaxAttempts, m),
@@ -32,11 +34,12 @@ export function createApp(db: DB, cfg: Config) {
     contact: new RateLimiter(6, 3600_000),
     track: new RateLimiter(30, 900_000),
     assistant: new RateLimiter(40, 600_000),
+    reset: new RateLimiter(10, 3600_000),
   };
 
   const router = new Router()
     .use(publicRoutes(limiters.admissions, limiters.contact, limiters.track, limiters.assistant))
-    .use(authRoutes(limiters.loginAccount, limiters.loginIp))
+    .use(authRoutes(limiters.loginAccount, limiters.loginIp, limiters.reset))
     .use(commonRoutes())
     .use(staffRoutes())
     .use(adminRoutes())
@@ -92,6 +95,21 @@ export function createApp(db: DB, cfg: Config) {
     }
   }
 
+  // robots.txt and sitemap.xml, built for whatever address the site is served from.
+  function seoFile(req: IncomingMessage, res: ServerResponse, name: string) {
+    const host = String(req.headers['x-forwarded-host'] ?? req.headers.host ?? 'localhost').split(',')[0].trim();
+    const proto = String(req.headers['x-forwarded-proto'] ?? (host.startsWith('localhost') ? 'http' : 'https')).split(',')[0].trim();
+    const origin = (cfg.appOrigin || `${proto}://${host}`).replace(/\/$/, '');
+    if (name === '/robots.txt') {
+      res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' });
+      return res.end(['User-agent: *', 'Allow: /', ...['/admin', '/teacher', '/student', '/parent', '/challan', '/api/', '/login', '/forgot-password', '/reset-password'].map((p) => `Disallow: ${p}`), '', `Sitemap: ${origin}/sitemap.xml`, ''].join('\n'));
+    }
+    const pages = ['/', '/about', '/academics', '/classes', ...Array.from({ length: 10 }, (_, i) => `/classes/${i + 1}`), '/admissions', '/notices', '/gallery', '/contact', '/privacy'];
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((p) => `  <url><loc>${origin}${p}</loc><changefreq>${p === '/' || p === '/notices' ? 'daily' : 'monthly'}</changefreq><priority>${p === '/' ? '1.0' : p === '/admissions' ? '0.9' : '0.6'}</priority></url>`).join('\n')}\n</urlset>\n`;
+    res.writeHead(200, { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' });
+    return res.end(xml);
+  }
+
   function serveStatic(req: IncomingMessage, res: ServerResponse, url: URL) {
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
     let rel: string;
@@ -118,6 +136,7 @@ export function createApp(db: DB, cfg: Config) {
     let url: URL;
     try { url = new URL(req.url ?? '/', 'http://localhost'); } catch { res.writeHead(400); return res.end(); }
     if (url.pathname.startsWith('/api/')) return handleApi(req, res, url);
+    if (url.pathname === '/robots.txt' || url.pathname === '/sitemap.xml') return seoFile(req, res, url.pathname);
     return serveStatic(req, res, url);
   };
 }

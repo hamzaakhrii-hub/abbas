@@ -480,3 +480,55 @@ describe('website helper', () => {
     assert.equal((await c.post('/api/public/assistant', { message: '' })).status, 400);
   });
 });
+
+describe('email, password reset, backup and SEO', () => {
+  test('forgot password emails a one-time link through the Gmail script', async () => {
+    const http = await import('node:http');
+    const mails: any[] = [];
+    const mock = http.createServer((req, res) => { let b = ''; req.on('data', (c) => (b += c)); req.on('end', () => { mails.push(JSON.parse(b)); res.setHeader('content-type', 'application/json'); res.end('{"ok":true}'); }); });
+    await new Promise<void>((r) => mock.listen(0, r));
+    process.env.GMAIL_SCRIPT_URL = `http://127.0.0.1:${(mock.address() as any).port}/exec`;
+    process.env.GMAIL_SCRIPT_SECRET = 'test-secret';
+    try {
+      const anon = new Client(s.base);
+      assert.equal((await anon.get('/api/auth/reset-available')).data.email, true);
+      const unknown = await anon.post('/api/auth/forgot', { identifier: 'nobody-here' });
+      assert.equal(unknown.status, 200, 'same answer for unknown accounts');
+      assert.equal(mails.length, 0);
+      const teacherEmail = get<{ email: string }>(s.db, `SELECT email FROM users WHERE username = 'teacher'`)!.email;
+      assert.ok(teacherEmail, 'demo teacher has an email');
+      assert.equal((await anon.post('/api/auth/forgot', { identifier: 'teacher' })).status, 200);
+      assert.equal(mails.length, 1);
+      assert.equal(mails[0].to, teacherEmail);
+      assert.equal(mails[0].secret, 'test-secret');
+      const token = /token=([A-Za-z0-9_-]+)/.exec(mails[0].text)![1];
+      assert.equal((await anon.post('/api/auth/reset', { token, password: 'short' })).status, 400);
+      assert.equal((await anon.post('/api/auth/reset', { token, password: 'Fresh2027pass' })).status, 200);
+      assert.equal((await anon.post('/api/auth/reset', { token, password: 'Again2027pass' })).status, 400, 'link works only once');
+      assert.equal((await new Client(s.base).login('teacher', 'Fresh2027pass')).status, 200);
+    } finally {
+      delete process.env.GMAIL_SCRIPT_URL; delete process.env.GMAIL_SCRIPT_SECRET;
+      mock.close();
+    }
+  });
+
+  test('admin can download a database backup; others cannot', async () => {
+    const admin = await as(s.base, 'admin');
+    const res = await fetch(s.base + '/api/admin/backups/download', { headers: { cookie: admin.cookie } });
+    assert.equal(res.status, 200);
+    const buf = Buffer.from(await res.arrayBuffer());
+    const zlib = await import('node:zlib');
+    assert.equal(zlib.gunzipSync(buf).subarray(0, 15).toString(), 'SQLite format 3');
+    assert.equal((await (await as(s.base, 'student')).get('/api/admin/backups')).status, 403);
+    const list = await admin.get('/api/admin/backups');
+    assert.equal(list.data.email.enabled, false);
+  });
+
+  test('robots.txt and sitemap.xml are served', async () => {
+    const robots = await (await fetch(s.base + '/robots.txt')).text();
+    assert.match(robots, /Disallow: \/admin/);
+    assert.match(robots, /Sitemap: .*\/sitemap\.xml/);
+    const map = await (await fetch(s.base + '/sitemap.xml')).text();
+    assert.match(map, /<loc>.*\/admissions<\/loc>/);
+  });
+});

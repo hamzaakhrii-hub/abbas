@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { LuActivity, LuCalendarDays, LuDownload, LuFileSpreadsheet, LuImage, LuMail, LuMailOpen, LuPlay, LuPlus, LuSave, LuSearch, LuTrash2, LuUpload, LuZap, LuUsers, LuWallet, LuAward, LuUserPlus, LuCircleCheck, LuCircleX } from 'react-icons/lu';
+import { LuActivity, LuCalendarDays, LuDownload, LuFileSpreadsheet, LuImage, LuMail, LuMailOpen, LuPlay, LuPlus, LuSave, LuSearch, LuTrash2, LuUpload, LuZap, LuUsers, LuWallet, LuAward, LuUserPlus, LuCircleCheck, LuCircleX, LuDatabaseBackup, LuHardDriveDownload, LuMailPlus, LuSend } from 'react-icons/lu';
 import { useApi, useForm } from '../../../lib/hooks';
 import { del, download, fileToUpload, post, put } from '../../../lib/api';
 import { navigate } from '../../../lib/router';
-import { fmtDateTime, timeAgo, titleCase, todayStr } from '../../../lib/format';
+import { fmtDate, fmtDateTime, timeAgo, titleCase, todayStr } from '../../../lib/format';
 import { Alert, Badge, Button, Card, ConfirmDialog, EmptyState, IconButton, Input, LoadingBlock, Modal, PageHeader, Select, StatusBadge, Table, Tabs, Textarea, cx, useAction, useToast } from '../../../components/ui';
 import { GALLERY_CATEGORIES } from '../../../../../shared/school';
 import { useClasses } from './people';
@@ -133,6 +133,7 @@ const JOB_INFO: Record<string, { title: string; desc: string }> = {
   attendance_scan: { title: 'Attendance monitoring', desc: 'Recalculates every student’s attendance % and alerts staff and parents below the threshold.' },
   timetable_check: { title: 'Timetable conflicts', desc: 'Scans for teacher, class or room double-bookings and notifies admins.' },
   housekeeping: { title: 'Housekeeping', desc: 'Removes expired sessions and old read notifications.' },
+  backup: { title: 'Database backup', desc: 'Saves a copy of the whole database every day (last 14 kept) and emails a copy to the school every week when email is set up.' },
 };
 
 export function AutomationPage() {
@@ -296,3 +297,69 @@ export function SettingsPage() {
 }
 
 export { LuCircleCheck, LuCircleX, Textarea };
+
+// ======================= Backup & Email =======================
+const kb = (n: number) => (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+
+export function BackupPage() {
+  const { data, loading, reload } = useApi<any>('/api/admin/backups');
+  const act = useAction();
+  const [busy, setBusy] = useState('');
+  const run = async (key: string, fn: () => Promise<any>, ok: string) => { setBusy(key); await act(fn, ok); setBusy(''); reload(); };
+  const email = data?.email;
+  return (
+    <>
+      <PageHeader title="Backup & Email" subtitle="Keep a safe copy of all school data, and let the website send emails from the school Gmail." />
+      {loading && !data ? <LoadingBlock /> : (
+        <div className="grid gap-5 lg:grid-cols-2">
+          <Card title="Database backup" icon={LuDatabaseBackup}>
+            <p className="text-sm text-slate-600">A copy of everything — students, fees, results, attendance — is saved automatically every day. The newest 14 copies are kept.</p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Button icon={LuHardDriveDownload} loading={busy === 'dl'} onClick={() => run('dl', () => download('/api/admin/backups/download', 'school-backup.db.gz'), 'Backup downloaded')}>Download backup now</Button>
+              <Button variant="outline" icon={LuMailPlus} disabled={!email?.enabled} loading={busy === 'em'} onClick={() => run('em', () => post('/api/admin/backups/email'), `Backup emailed to ${email?.to}`)}>Email backup to school</Button>
+            </div>
+            {data?.last_email && <p className="mt-3 text-xs text-slate-500">Last emailed backup: {fmtDate(data.last_email.date)} — {data.last_email.ok ? 'sent' : `failed (${data.last_email.error})`}</p>}
+            <div className="mt-5">
+              <h4 className="mb-2 text-sm font-semibold text-navy">Saved copies on the server</h4>
+              {!data?.backups?.length ? <p className="text-sm text-slate-400">No copies yet — the first one is made within the hour.</p> : (
+                <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+                  {data.backups.map((b: any) => (
+                    <li key={b.name} className="flex items-center gap-3 px-3 py-2 text-sm">
+                      <span className="flex-1"><span className="font-medium text-navy">{fmtDate(b.date)}</span> <span className="text-slate-400">· {kb(b.size)}</span></span>
+                      <IconButton icon={LuDownload} label="Download this copy" onClick={() => act(() => download(`/api/admin/backups/${b.name}`, b.name))} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <div className="mt-4" /><Alert tone="amber">Keep a downloaded copy on your computer or Google Drive every month. Copies on the server are lost if the server itself is deleted.</Alert>
+          </Card>
+
+          <Card title="Email" icon={LuMail}>
+            {email?.enabled ? (
+              <>
+                <Alert tone="green" icon={LuCircleCheck}>Email is switched on ({email.provider === 'gmail' ? 'school Gmail' : 'Brevo'}). Emails go to and from <strong>{email.to}</strong>.</Alert>
+                <ul className="mt-4 space-y-1.5 text-sm text-slate-600">
+                  <li>• “Forgot password” links for staff and parents with an email</li>
+                  <li>• Website contact messages and new admission applications</li>
+                  <li>• A weekly backup of the database</li>
+                </ul>
+                <Button className="mt-4" variant="outline" icon={LuSend} loading={busy === 'test'} onClick={() => run('test', () => post('/api/admin/email/test'), `Test email sent to ${email.to}`)}>Send a test email</Button>
+              </>
+            ) : (
+              <>
+                <Alert tone="amber">Email is not switched on yet. Until then, passwords are reset by the office and messages stay in Admin → Messages.</Alert>
+                <ol className="mt-4 list-decimal space-y-2 pl-5 text-sm text-slate-600">
+                  <li>Sign in to Gmail as <strong>{email?.to}</strong> and open <strong>script.google.com</strong> → New project.</li>
+                  <li>Paste the code from the file <code className="rounded bg-slate-100 px-1">docs/gmail-mailer.gs</code> and change the SECRET to a long password.</li>
+                  <li>Deploy → New deployment → Web app · Execute as <em>Me</em> · Who has access <em>Anyone</em> → allow access.</li>
+                  <li>In Railway → Variables add <code className="rounded bg-slate-100 px-1">GMAIL_SCRIPT_URL</code> (the web-app link) and <code className="rounded bg-slate-100 px-1">GMAIL_SCRIPT_SECRET</code>.</li>
+                </ol>
+              </>
+            )}
+          </Card>
+        </div>
+      )}
+    </>
+  );
+}

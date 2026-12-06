@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { LuCalendarRange, LuListTodo, LuActivity, LuBookOpen, LuCalendarCheck, LuCalendarDays, LuClipboardCheck, LuFileSpreadsheet, LuFileText, LuGraduationCap, LuImage, LuLayoutDashboard, LuMail, LuMegaphone, LuMessageSquare, LuNotebookPen, LuSchool, LuSettings, LuUser, LuUserPlus, LuUsers, LuWallet, LuZap, LuAward, LuHeartHandshake } from 'react-icons/lu';
+import { LuCalendarRange, LuListTodo, LuDatabaseBackup, LuActivity, LuBookOpen, LuCalendarCheck, LuCalendarDays, LuClipboardCheck, LuFileSpreadsheet, LuFileText, LuGraduationCap, LuImage, LuLayoutDashboard, LuMail, LuMegaphone, LuMessageSquare, LuNotebookPen, LuSchool, LuSettings, LuUser, LuUserPlus, LuUsers, LuWallet, LuZap, LuAward, LuHeartHandshake } from 'react-icons/lu';
 import { matchPath, useLocation } from '../../lib/router';
 import type { User } from '../../lib/auth';
 import { DashboardLayout, type NavItem } from './Layout';
@@ -9,7 +9,7 @@ import { AdminHome } from './admin/AdminHome';
 import { ParentsPage, StudentsPage, TeachersPage } from './admin/people';
 import { ClassesAdminPage, ExamsAdminPage, TimetableAdminPage } from './admin/academics';
 import { AdmissionsAdminPage, AnnouncementsAdminPage, FeesAdminPage } from './admin/operations';
-import { ActivityPage, AutomationPage, GalleryAdminPage, MessagesPage, ReportsPage, SettingsPage } from './admin/system';
+import { ActivityPage, AutomationPage, BackupPage, GalleryAdminPage, MessagesPage, ReportsPage, SettingsPage } from './admin/system';
 import { ParentDataPage, ParentHome, StudentDataPage, StudentHome, StudentProfilePage, TeacherHome } from './portals';
 import { EmptyState, Card } from '../../components/ui';
 import { CalendarPage, TodoPage } from './planner';
@@ -38,6 +38,7 @@ const NAV: Record<User['role'], NavItem[]> = {
     { to: '/admin/calendar', label: 'Calendar', icon: LuCalendarRange, section: 'Planner' },
     { to: '/admin/todos', label: 'To-do List', icon: LuListTodo, section: 'Planner' },
     { to: '/admin/automation', label: 'Automation', icon: LuZap, section: 'System' },
+    { to: '/admin/backup', label: 'Backup & Email', icon: LuDatabaseBackup, section: 'System' },
     { to: '/admin/activity', label: 'Activity Log', icon: LuActivity, section: 'System' },
     { to: '/admin/settings', label: 'Settings', icon: LuSettings, section: 'System' },
   ],
@@ -106,6 +107,7 @@ const ROUTES: Record<User['role'], Routes> = {
     ['/admin/messages', () => <MessagesPage />],
     ['/admin/gallery', () => <GalleryAdminPage />],
     ['/admin/automation', () => <AutomationPage />],
+    ['/admin/backup', () => <BackupPage />],
     ['/admin/activity', () => <ActivityPage />],
     ['/admin/settings', () => <SettingsPage />],
     ['/admin/notices', () => <NoticesFeed />],
