@@ -2,7 +2,8 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { LuBadgeCheck, LuCalendarCheck, LuClipboardPen, LuCompass, LuImage, LuLibrary, LuPencil, LuSearch, LuShieldCheck, LuSmartphone, LuSparkle, LuStar, LuTrophy, LuArrowRight, LuAward, LuBookOpen, LuCalendarDays, LuChartBar, LuChevronLeft, LuChevronRight, LuClipboardCheck, LuGraduationCap, LuHeartHandshake, LuMail, LuMapPin, LuMegaphone, LuMessageSquare, LuMonitor, LuPhone, LuPin, LuSchool, LuUsers, LuX, LuClock, LuSend, LuCircleCheck } from 'react-icons/lu';
 import { Link } from '../../lib/router';
 import { Reveal } from '../../lib/motion';
-import { CampusIllustration } from '../../components/brand';
+import { photo, type PhotoKey } from '../../../../shared/photos';
+import { SCHOOL } from '../../../../shared/school';
 import { Badge, Button, Input, Skeleton, Textarea, cx, useToast } from '../../components/ui';
 import { fmtDate } from '../../lib/format';
 import { useForm } from '../../lib/hooks';
@@ -11,58 +12,77 @@ import { validateContact } from '../../../../shared/validation';
 import { CLASS_CATALOGUE } from '../../../../shared/school';
 import { useSite, type SiteData } from './PublicLayout';
 
-const HERO_POINTS = [
-  { icon: LuSchool, text: 'Classes 1 to 10' },
-  { icon: LuGraduationCap, text: 'Qualified teachers' },
-  { icon: LuShieldCheck, text: 'Safe, caring campus' },
-  { icon: LuSmartphone, text: 'Online parent portal' },
-];
+function Photo({ src, alt, className, eager }: { src: string; alt: string; className?: string; eager?: boolean }) {
+  return (
+    <div className={cx('photo-frame', className)}>
+      <img src={src} alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async" />
+    </div>
+  );
+}
+
+/** Hand-drawn underline, so the headline doesn't look machine-made. */
+function Scribble() {
+  return (
+    <svg className="scribble" viewBox="0 0 300 20" preserveAspectRatio="none" aria-hidden>
+      <path d="M3 13 C 60 4, 120 4, 170 9 S 260 16, 297 6" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" />
+    </svg>
+  );
+}
 
 export function Hero() {
   const { site } = useSite();
-  // Shows the first real campus photo uploaded in Admin → Gallery (category "Building"); otherwise the drawing.
-  const photo = site?.gallery.find((g) => g.category === 'building' && g.image_url.startsWith('/media/'));
+  // A campus photo the school uploads in Admin → Gallery (category "Building") takes the main spot.
+  const own = site?.gallery.find((g) => g.category === 'building' && g.image_url.startsWith('/media/'));
+  const phone = site?.school?.phone || SCHOOL.phone;
   return (
-    <section className="relative overflow-hidden bg-gradient-to-b from-ice to-mist">
-      <div className="pointer-events-none absolute top-0 right-0 hidden h-full w-[42%] rounded-bl-[5rem] bg-sky/15 lg:block" />
-      <div className="container-x relative grid items-center gap-12 py-14 lg:grid-cols-[1.1fr_1fr] lg:py-20">
+    <section className="relative overflow-hidden bg-paper">
+      <div className="container-x relative grid items-center gap-14 pt-12 pb-20 lg:grid-cols-[1.05fr_1fr] lg:pt-16 lg:pb-24">
         <div className="page-enter">
-          <span className="inline-flex items-center gap-2 rounded-full border border-sky-200 bg-white px-3.5 py-1.5 text-sm font-medium text-brand shadow-sm">
-            <LuCalendarCheck /> Admissions open for 2026–27 · Classes 1 to 10
-          </span>
-          <h1 className="mt-5 font-display text-4xl leading-[1.15] font-bold text-navy sm:text-5xl lg:text-[3.4rem]">
-            Welcome to <span className="text-brand">Abbas Public School</span>
-          </h1>
-          <p className="mt-3 flex items-center gap-2 font-display text-xl font-medium text-slate-700"><LuSparkle className="text-warning" /> Learn Today, Lead Tomorrow</p>
-          <p className="mt-5 max-w-xl text-lg leading-relaxed text-slate-600">
-            A community school for children from Class 1 to Class 10. Small classes, teachers who know every child by name, and parents who are always welcome to talk to us about their child’s progress.
+          <p className="flex items-center gap-3 text-sm font-medium text-slate-600">
+            <span className="h-px w-8 bg-slate-400" /> Classes 1 to 10 · Admissions open for 2026–27
           </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Link to="/admissions" className="group inline-flex h-12 items-center gap-2 rounded-xl bg-brand px-6 font-semibold text-white shadow-md shadow-sky-200 transition hover:bg-brand-dark">
-              <LuClipboardPen /> Apply for Admission <LuArrowRight className="transition group-hover:translate-x-0.5" />
+          <h1 className="mt-6 font-display text-[2.6rem] leading-[1.08] font-bold text-navy sm:text-6xl lg:text-[4.1rem]">
+            A school where every child is{' '}
+            <span className="relative inline-block font-serif font-medium text-brand italic">known by name<Scribble /></span>
+          </h1>
+          <p className="mt-7 max-w-[34rem] text-lg leading-relaxed text-slate-600">
+            Abbas Public School is a neighbourhood school for boys and girls from Class 1 to Class 10. Small classes, patient teachers and a door that is always open for parents.
+          </p>
+          <div className="mt-9 flex flex-wrap items-center gap-3">
+            <Link to="/admissions" className="group inline-flex h-12 items-center gap-2 rounded-full bg-navy px-6 font-semibold text-white transition hover:bg-brand-dark">
+              Apply for admission <LuArrowRight className="transition group-hover:translate-x-1" />
             </Link>
-            <Link to="/about" className="inline-flex h-12 items-center gap-2 rounded-xl border border-slate-300 bg-white px-6 font-semibold text-navy transition hover:border-brand hover:text-brand">
-              <LuCompass /> Explore Our School
+            <Link to="/about" className="inline-flex h-12 items-center gap-2 rounded-full px-5 font-semibold text-navy underline decoration-sky decoration-2 underline-offset-[6px] transition hover:text-brand">
+              Take a look around
             </Link>
           </div>
-          <ul className="mt-9 grid max-w-xl grid-cols-2 gap-3 sm:grid-cols-4">
-            {HERO_POINTS.map((p) => (
-              <li key={p.text} className="flex flex-col items-start gap-2 rounded-xl border border-white bg-white/70 p-3 text-sm font-medium text-slate-700">
-                <span className="flex size-9 items-center justify-center rounded-lg bg-ice text-lg text-brand"><p.icon /></span>{p.text}
-              </li>
-            ))}
-          </ul>
+          <div className="mt-10 flex flex-wrap items-center gap-x-8 gap-y-4 border-t border-slate-200 pt-6 text-sm">
+            <a href={`tel:${phone.replace(/[^0-9+]/g, '')}`} className="flex items-center gap-3 text-slate-600 hover:text-brand">
+              <span className="flex size-10 items-center justify-center rounded-full bg-white text-brand shadow-sm"><LuPhone /></span>
+              <span><span className="block text-xs text-slate-500">Call the school office</span><strong className="text-navy">{phone}</strong></span>
+            </a>
+            <span className="flex items-center gap-3 text-slate-600">
+              <span className="flex size-10 items-center justify-center rounded-full bg-white text-brand shadow-sm"><LuClock /></span>
+              <span><span className="block text-xs text-slate-500">School hours</span><strong className="text-navy">{site?.school?.hours || SCHOOL.hours}</strong></span>
+            </span>
+          </div>
         </div>
-        <figure className="page-enter relative" style={{ animationDelay: '120ms' }}>
-          <div className="overflow-hidden rounded-3xl border-[6px] border-white bg-white shadow-xl shadow-sky-900/10">
-            {photo ? <img src={photo.image_url} alt={photo.title} className="aspect-[4/3] w-full object-cover" /> : <CampusIllustration className="h-auto w-full" />}
+
+        <div className="page-enter relative mx-auto w-full max-w-[560px] lg:mr-0" style={{ animationDelay: '120ms' }}>
+          <Photo eager src={own?.image_url ?? photo('classroom', 1400)} alt={own?.title ?? 'Students at their desks during a lesson'} className="aspect-[4/5] rounded-[2rem] shadow-2xl shadow-slate-900/15 sm:aspect-[5/6]" />
+          <figure className="polaroid absolute -top-6 -right-3 w-[38%] rotate-[4deg] sm:-right-8">
+            <span className="tape" aria-hidden />
+            <Photo src={photo('teaching', 600)} alt="A teacher helping a student" className="aspect-square rounded-[3px]" />
+            <figcaption>extra help, every day</figcaption>
+          </figure>
+          <figure className="polaroid absolute -bottom-8 -left-3 w-[40%] -rotate-[5deg] sm:-left-10">
+            <Photo src={photo('writing', 600)} alt="Children writing in their notebooks" className="aspect-[4/3] rounded-[3px]" />
+            <figcaption>handwriting practice</figcaption>
+          </figure>
+          <div className="absolute right-4 -bottom-5 rotate-[-2deg] rounded-2xl bg-amber-200 px-4 py-3 text-sm text-amber-950 shadow-lg shadow-amber-900/10 sm:right-8">
+            <span className="block font-serif text-base italic">Learn Today,</span><strong className="font-display">Lead Tomorrow</strong>
           </div>
-          <div className="absolute -bottom-5 left-5 flex items-center gap-3 rounded-2xl bg-white px-4 py-3 shadow-lg shadow-sky-900/10">
-            <span className="flex size-10 items-center justify-center rounded-xl bg-green-50 text-xl text-success"><LuBadgeCheck /></span>
-            <span className="text-sm"><span className="block font-semibold text-navy">Learn Today</span><span className="text-slate-500">Lead Tomorrow</span></span>
-          </div>
-          <figcaption className="sr-only">{photo?.title ?? 'Our campus'}</figcaption>
-        </figure>
+        </div>
       </div>
     </section>
   );
@@ -72,25 +92,21 @@ export function StatsSection() {
   const { site } = useSite();
   const s = site?.stats;
   const items = [
-    { label: 'Students', value: s?.students, suffix: '+', icon: LuUsers, tone: 'bg-sky-50 text-brand' },
-    { label: 'Qualified teachers', value: s?.teachers, suffix: '', icon: LuGraduationCap, tone: 'bg-violet-50 text-violet-600' },
-    { label: 'Classes, 1 to 10', value: s?.classes, suffix: '', icon: LuSchool, tone: 'bg-amber-50 text-amber-600' },
-    { label: 'Years of excellence', value: s?.years, suffix: '+', icon: LuAward, tone: 'bg-green-50 text-green-600' },
-  ].filter((it) => !s || it.value); // hide figures that are still 0 (e.g. before real data is entered)
+    { label: 'students on roll', value: s?.students, suffix: '+' },
+    { label: 'qualified teachers', value: s?.teachers, suffix: '' },
+    { label: 'classes, 1 to 10', value: s?.classes, suffix: '' },
+    { label: 'years of teaching', value: s?.years, suffix: '+' },
+  ].filter((it) => !s || it.value); // figures still at 0 stay hidden
+  if (s && !items.length) return null;
   return (
-    <section className="relative z-10 -mt-2 pb-4 lg:-mt-8">
+    <section className="border-y border-slate-200 bg-white">
       <div className="container-x">
-        <dl className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-          {items.map((it, i) => (
-            <Reveal key={it.label}>
-              <div className="card flex items-center gap-4 p-4 sm:p-5" style={{ transitionDelay: `${i * 60}ms` }}>
-                <span className={cx('flex size-12 shrink-0 items-center justify-center rounded-xl text-2xl', it.tone)}><it.icon /></span>
-                <div>
-                  <dd className="font-display text-2xl font-bold text-navy sm:text-3xl">{it.value == null ? '…' : `${it.value.toLocaleString()}${it.suffix}`}</dd>
-                  <dt className="text-sm text-slate-500">{it.label}</dt>
-                </div>
-              </div>
-            </Reveal>
+        <dl className="grid grid-cols-2 divide-slate-200 lg:grid-flow-col lg:auto-cols-fr lg:divide-x">
+          {items.map((it) => (
+            <div key={it.label} className="px-2 py-7 text-center lg:py-9">
+              <dd className="font-display text-4xl font-bold text-navy lg:text-5xl">{it.value == null ? '…' : `${it.value.toLocaleString()}${it.suffix}`}</dd>
+              <dt className="mt-1 font-serif text-[15px] text-slate-500 italic">{it.label}</dt>
+            </div>
           ))}
         </dl>
       </div>
@@ -153,27 +169,70 @@ export function ClassesSection({ limit }: { limit?: number }) {
 }
 
 const WHY = [
-  { icon: LuGraduationCap, tone: 'bg-sky-50 text-brand', title: 'Experienced teachers', text: 'Our teachers have years of classroom experience and take the time to help children who need it.' },
-  { icon: LuBookOpen, tone: 'bg-violet-50 text-violet-600', title: 'Quality education', text: 'We focus on understanding the lesson, not memorising it, with a steady and well-planned syllabus.' },
-  { icon: LuMonitor, tone: 'bg-cyan-50 text-cyan-600', title: 'Modern learning environment', text: 'Clean, bright classrooms, a science lab, a computer room and a school library.' },
-  { icon: LuTrophy, tone: 'bg-amber-50 text-amber-600', title: 'Student development', text: 'Sports day, art, debates and assemblies help children grow in confidence.' },
-  { icon: LuClipboardCheck, tone: 'bg-green-50 text-green-600', title: 'Regular assessments', text: 'Class tests and two term exams, with a printed report card and comments from the teacher.' },
-  { icon: LuHeartHandshake, tone: 'bg-rose-50 text-rose-600', title: 'Parent–teacher communication', text: 'Parent–teacher meetings and a parent login to see attendance, results and fees.' },
+  { title: 'Teachers with time for your child', text: 'Our classes are small enough that teachers notice who is struggling and sit with them after the lesson.' },
+  { title: 'Understanding, not cramming', text: 'A steady, well-planned syllabus. Children are asked to explain an answer, not just repeat it.' },
+  { title: 'Bright, clean classrooms', text: 'Airy rooms, a science lab, a computer room and a small library that children actually use.' },
+  { title: 'More than marks', text: 'Morning assembly, sports day, art and debates — children grow in confidence as well as knowledge.' },
+  { title: 'Clear reports, twice a year', text: 'Class tests and two term exams, with a printed report card and a written comment from the teacher.' },
+  { title: 'Parents always in the loop', text: 'Parent–teacher meetings, plus a parent login to see attendance, results, homework and fees.' },
 ];
 
 export function WhyChooseUs() {
   return (
-    <section className="bg-white py-16 lg:py-20">
+    <section className="bg-paper py-20 lg:py-28">
+      <div className="container-x grid items-start gap-14 lg:grid-cols-[0.9fr_1.1fr] lg:gap-20">
+        <Reveal className="relative lg:sticky lg:top-24">
+          <Photo src={photo('girlsClass', 1200)} alt="Girls listening during a lesson" className="aspect-[4/5] rounded-[2rem]" />
+          <blockquote className="relative -mt-20 ml-6 mr-2 rounded-2xl bg-white p-6 shadow-xl shadow-slate-900/10 sm:ml-12 sm:-mr-6">
+            <p className="font-serif text-xl leading-snug text-navy italic">“We don’t want children who only pass exams. We want children who ask questions — and aren’t afraid to.”</p>
+            <footer className="mt-3 text-sm text-slate-500">— The Principal, Abbas Public School</footer>
+          </blockquote>
+        </Reveal>
+        <div>
+          <Reveal>
+            <p className="font-serif text-lg text-brand italic">Why parents choose us</p>
+            <h2 className="mt-2 font-display text-3xl leading-tight font-bold text-navy sm:text-[2.6rem]">Six things you’ll notice when your child joins</h2>
+          </Reveal>
+          <ol className="num-list mt-10">
+            {WHY.map((w) => (
+              <li key={w.title} className="flex gap-5 border-t border-slate-200 py-6 first:border-t-0 first:pt-0">
+                <div>
+                  <h3 className="font-display text-lg font-semibold text-navy">{w.title}</h3>
+                  <p className="mt-1.5 leading-relaxed text-slate-600">{w.text}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** A short photo strip that shows everyday school life. */
+export function SchoolLife() {
+  const shots: { key: PhotoKey; caption: string; cls: string }[] = [
+    { key: 'boyTie', caption: 'Ready by 8 o’clock', cls: 'md:row-span-2 aspect-[3/4] md:aspect-auto' },
+    { key: 'classroom2', caption: 'Senior class, maths period', cls: 'aspect-[4/3]' },
+    { key: 'celebration', caption: 'A class celebration', cls: 'aspect-[4/3]' },
+    { key: 'girlUniform', caption: 'Smiles in the corridor', cls: 'aspect-[4/3]' },
+    { key: 'boyDesk', caption: 'Quiet work time', cls: 'aspect-[4/3]' },
+  ];
+  return (
+    <section className="bg-white py-20 lg:py-24">
       <div className="container-x">
-        <SectionHead icon={LuStar} eyebrow="Why choose us?" title="Why parents choose our school" />
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {WHY.map((w) => (
-            <Reveal key={w.title}>
-              <div className="card card-hover h-full p-6">
-                <span className={cx('flex size-12 items-center justify-center rounded-xl text-2xl', w.tone)}><w.icon /></span>
-                <h3 className="mt-4 font-display text-lg font-semibold text-navy">{w.title}</h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-slate-600">{w.text}</p>
-              </div>
+        <Reveal className="mb-10 flex flex-col justify-between gap-4 md:flex-row md:items-end">
+          <div>
+            <p className="font-serif text-lg text-brand italic">A day at school</p>
+            <h2 className="mt-2 max-w-xl font-display text-3xl leading-tight font-bold text-navy sm:text-[2.6rem]">Ordinary days, done well</h2>
+          </div>
+          <Link to="/gallery" className="inline-flex items-center gap-1.5 font-semibold text-navy underline decoration-sky decoration-2 underline-offset-[6px] hover:text-brand">See the gallery <LuArrowRight /></Link>
+        </Reveal>
+        <div className="grid gap-4 md:grid-cols-3 md:grid-rows-2">
+          {shots.map((s, i) => (
+            <Reveal key={s.key} delay={i * 70} className={cx('group relative overflow-hidden rounded-3xl', s.cls)}>
+              <Photo src={photo(s.key, 1000)} alt={s.caption} className="absolute inset-0 transition duration-700 group-hover:scale-[1.04]" />
+              <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-navy/75 to-transparent px-5 pt-12 pb-4 font-serif text-lg text-white italic">{s.caption}</span>
             </Reveal>
           ))}
         </div>
@@ -312,22 +371,21 @@ export function GallerySection() {
 
 export function AdmissionCTA() {
   return (
-    <section className="py-14">
+    <section className="py-16">
       <div className="container-x">
         <Reveal>
-          <div className="relative overflow-hidden rounded-3xl bg-brand px-6 py-10 text-white sm:px-12">
-            <LuGraduationCap className="pointer-events-none absolute -right-6 -bottom-10 text-[12rem] text-white/10" aria-hidden />
-            <div className="relative flex flex-col items-start justify-between gap-6 lg:flex-row lg:items-center">
-              <div className="flex items-start gap-4">
-                <span className="hidden size-14 shrink-0 items-center justify-center rounded-2xl bg-white/15 text-3xl sm:flex"><LuClipboardPen /></span>
-                <div>
-                  <h2 className="font-display text-2xl font-bold sm:text-3xl">Admissions are open</h2>
-                  <p className="mt-2 max-w-xl text-sky-100">Fill in the form online and you’ll get a reference number. Use it any time to check on your application.</p>
-                </div>
+          <div className="relative overflow-hidden rounded-[2rem] bg-navy text-white">
+            <Photo src={photo('classroom', 1600)} alt="" className="absolute inset-0 opacity-35" />
+            <div className="absolute inset-0 bg-gradient-to-r from-navy via-navy/85 to-navy/30" />
+            <div className="relative grid gap-8 px-6 py-12 sm:px-12 lg:grid-cols-[1.4fr_1fr] lg:items-center lg:py-16">
+              <div>
+                <p className="font-serif text-lg text-sky italic">Admissions 2026–27</p>
+                <h2 className="mt-2 font-display text-3xl leading-tight font-bold sm:text-4xl">Seats are filling up for Classes 1 to 10</h2>
+                <p className="mt-3 max-w-xl text-slate-300">Fill in the form online in ten minutes. You’ll get a reference number to check on your application any time — or simply visit us with your child.</p>
               </div>
-              <div className="flex flex-wrap gap-3">
-                <Link to="/admissions" className="inline-flex h-12 items-center gap-2 rounded-xl bg-white px-6 font-semibold text-brand hover:bg-ice"><LuSend /> Apply Now</Link>
-                <Link to="/admissions#track" className="inline-flex h-12 items-center gap-2 rounded-xl border border-white/40 px-6 font-semibold text-white hover:bg-white/10"><LuSearch /> Track Application</Link>
+              <div className="flex flex-wrap gap-3 lg:justify-end">
+                <Link to="/admissions" className="inline-flex h-12 items-center gap-2 rounded-full bg-white px-6 font-semibold text-navy hover:bg-ice"><LuSend /> Apply now</Link>
+                <Link to="/admissions#track" className="inline-flex h-12 items-center gap-2 rounded-full border border-white/40 px-6 font-semibold text-white hover:bg-white/10"><LuSearch /> Track application</Link>
               </div>
             </div>
           </div>

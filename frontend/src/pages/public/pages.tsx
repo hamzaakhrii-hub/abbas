@@ -6,7 +6,7 @@ import { useApi } from '../../lib/hooks';
 import { Badge, Button, EmptyState, ErrorNote, Skeleton, cx } from '../../components/ui';
 import { CLASS_CATALOGUE, GALLERY_CATEGORIES } from '../../../../shared/school';
 import { PageHero, useSite, type SiteData } from './PublicLayout';
-import { AdmissionCTA, CATEGORY_LABEL, ClassCard, ClassesSection, ContactSection, GalleryGrid, GallerySection, Hero, NoticeCard, NoticeModal, NoticesSection, SectionHead, StatsSection, WhyChooseUs } from './sections';
+import { AdmissionCTA, CATEGORY_LABEL, ClassCard, ClassesSection, ContactSection, GalleryGrid, GallerySection, Hero, NoticeCard, NoticeModal, NoticesSection, SectionHead, StatsSection, WhyChooseUs, SchoolLife } from './sections';
 import { titleCase } from '../../lib/format';
 
 export function HomePage() {
@@ -16,8 +16,8 @@ export function HomePage() {
       <StatsSection />
       <ClassesSection />
       <WhyChooseUs />
+      <SchoolLife />
       <NoticesSection />
-      <GallerySection />
       <AdmissionCTA />
       <ContactSection />
     </>

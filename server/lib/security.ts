@@ -12,7 +12,7 @@ export function securityHeaders(res: ServerResponse, secure: boolean): void {
     "script-src 'self'",
     "style-src 'self' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com",
-    "img-src 'self' data: blob:",
+    "img-src 'self' data: blob: https://images.unsplash.com",
     "connect-src 'self'",
     'frame-src https://www.google.com https://maps.google.com',
     "object-src 'none'",

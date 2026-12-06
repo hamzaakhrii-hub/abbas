@@ -5,6 +5,7 @@ import { all, get, migrate, openDb, run, setSetting, today, tx, type DB } from '
 import { hashPassword } from './lib/auth.ts';
 import { addDays } from './lib/util.ts';
 import { CLASS_CATALOGUE, DEFAULT_GRADING, SCHOOL } from '../shared/school.ts';
+import { DEFAULT_GALLERY, photo } from '../shared/photos.ts';
 import { passwordProblem } from '../shared/validation.ts';
 import { recomputeSummary } from './services/attendance.ts';
 import { refreshAllFeeStatuses } from './services/fees.ts';
@@ -325,12 +326,7 @@ export function seed(db: DB, opts: { uploadDir?: string; withActivity?: boolean 
     });
 
     // gallery
-    const gallery: [string, string, string][] = [
-      ['Main campus building', 'building', 'campus'], ['Bright, airy classrooms', 'classrooms', 'classroom'], ['Our dedicated teachers', 'teachers', 'teachers'],
-      ['Science lab activity', 'activities', 'lab'], ['Annual sports day', 'sports', 'sports'], ['Prize distribution ceremony', 'functions', 'function'],
-      ['School library', 'activities', 'library'], ['Art & craft corner', 'activities', 'art'], ['Morning assembly', 'functions', 'assembly'],
-    ];
-    gallery.forEach(([title, cat, file], i) => run(db, 'INSERT INTO gallery_items(title, category, image_url, sort_order) VALUES (?,?,?,?)', title, cat, `/images/gallery/${file}.svg`, i));
+    DEFAULT_GALLERY.forEach(([title, cat, key], i) => run(db, 'INSERT INTO gallery_items(title, category, image_url, sort_order) VALUES (?,?,?,?)', title, cat, photo(key, 1400), i));
 
     // admissions
     const adm: [string, string, string, string, number, string, string | null, string][] = [
@@ -398,11 +394,7 @@ export function setupSchool(db: DB, admin: { username: string; email: string; pa
       const id = run(db, 'INSERT INTO classes(grade, name, description, room, capacity) VALUES (?,?,?,?,?)', g, `Class ${g}`, c.description, `R-${100 + g}`, 35).id;
       for (const s of c.subjects) run(db, 'INSERT INTO class_subjects(class_id, subject_id, max_marks) VALUES (?,?,?)', id, subj.get(s)!, s === 'Art' || s === 'General Knowledge' ? 50 : 100);
     }
-    const gallery: [string, string, string][] = [
-      ['Main campus building', 'building', 'campus'], ['Bright, airy classrooms', 'classrooms', 'classroom'], ['Our dedicated teachers', 'teachers', 'teachers'],
-      ['Science lab activity', 'activities', 'lab'], ['Annual sports day', 'sports', 'sports'], ['Prize distribution ceremony', 'functions', 'function'],
-    ];
-    gallery.forEach(([title, cat, file], i) => run(db, 'INSERT INTO gallery_items(title, category, image_url, sort_order) VALUES (?,?,?,?)', title, cat, `/images/gallery/${file}.svg`, i));
+    DEFAULT_GALLERY.forEach(([title, cat, key], i) => run(db, 'INSERT INTO gallery_items(title, category, image_url, sort_order) VALUES (?,?,?,?)', title, cat, photo(key, 1400), i));
     const adminId = run(db, 'INSERT INTO users(role, username, email, password_hash, full_name) VALUES (?,?,?,?,?)',
       'admin', admin.username.toLowerCase(), admin.email.toLowerCase() || null, hashPassword(admin.password), admin.fullName || 'Principal (Admin)').id;
     run(db, `INSERT INTO activity_logs(user_id, action, entity, details) VALUES (?, 'setup', 'system', 'School set up without demo data')`, adminId);
