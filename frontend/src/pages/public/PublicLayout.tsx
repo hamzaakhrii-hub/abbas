@@ -1,4 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { FaWhatsapp } from 'react-icons/fa';
+import { SiteHelpers } from '../../components/assistant';
+import { SCHOOL, whatsappUrl } from '../../../../shared/school';
 import { LuHouse, LuInfo, LuBookOpen, LuSchool, LuClipboardPen, LuMegaphone, LuImage, LuChevronRight, LuChevronDown, LuClock, LuFacebook, LuInstagram, LuYoutube, LuMail, LuMenu, LuPhone, LuX, LuLogIn, LuMapPin, LuLayoutDashboard, LuMessageCircle, LuTwitter } from 'react-icons/lu';
 import { Link, useLocation } from '../../lib/router';
 import { useApi } from '../../lib/hooks';
@@ -26,7 +29,7 @@ const NAV = [
   { to: '/admissions', label: 'Admissions', icon: LuClipboardPen },
   { to: '/notices', label: 'Notice Board', icon: LuMegaphone },
   { to: '/gallery', label: 'Gallery', icon: LuImage },
-  { to: '/contact', label: 'Contact Us', icon: LuPhone },
+  { to: '/contact', label: 'Contact Us', icon: LuPhone, whatsapp: true },
 ];
 
 const isPlaceholder = (s: string) => s.startsWith('[');
@@ -79,6 +82,8 @@ function ClassesDropdown({ open, onClose }: { open: boolean; onClose: () => void
 
 function Navbar() {
   const { path } = useLocation();
+  const { site } = useSite();
+  const wa = whatsappUrl(site?.school?.phone || SCHOOL.phone);
   const { user } = useAuth();
   const [mobile, setMobile] = useState(false);
   const [dd, setDd] = useState(false);
@@ -98,7 +103,14 @@ function Navbar() {
       <nav className="container-x flex h-[72px] items-center justify-between gap-4" aria-label="Main">
         <Link to="/" aria-label="Abbas Public School home"><Logo /></Link>
         <ul className="hidden items-center gap-0.5 xl:flex">
-          {NAV.map((n) => (
+          {NAV.map((n) => n.whatsapp ? (
+            <li key={n.to}>
+              <a href={wa} target="_blank" rel="noopener noreferrer" className="group relative flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-green-50 hover:text-[#1a9c4a]">
+                <FaWhatsapp className="text-[#25D366]" />{n.label}
+                <span className="absolute inset-x-3 -bottom-0.5 h-0.5 origin-left scale-x-0 rounded-full bg-[#25D366] transition-transform duration-300 group-hover:scale-x-100" />
+              </a>
+            </li>
+          ) : (
             <li key={n.to} className="relative" onMouseEnter={() => { if (n.dropdown) { clearTimeout(timer.current); setDd(true); } }} onMouseLeave={() => { if (n.dropdown) timer.current = window.setTimeout(() => setDd(false), 150); }}>
               <Link to={n.to} onFocus={() => n.dropdown && setDd(true)} aria-haspopup={n.dropdown ? 'true' : undefined} aria-expanded={n.dropdown ? dd : undefined}
                 className={cx('group relative flex items-center gap-1 rounded-lg px-3 py-2 text-sm font-medium transition', active(n.to) ? 'text-brand' : 'text-slate-600 hover:bg-sky-50/70 hover:text-brand')}>
@@ -121,7 +133,9 @@ function Navbar() {
       <div className={cx('overflow-hidden border-t border-sky-100 bg-white transition-[max-height] duration-300 xl:hidden', mobile ? 'max-h-[80vh]' : 'max-h-0 border-t-0')}>
         <ul className="container-x space-y-1 overflow-y-auto py-3">
           {NAV.map((n) => (
-            <li key={n.to}><Link to={n.to} className={cx('flex items-center gap-3 rounded-xl px-4 py-3 font-medium', active(n.to) ? 'bg-ice text-brand' : 'text-slate-700 hover:bg-sky-50')}><n.icon className="text-lg" />{n.label}</Link></li>
+            <li key={n.to}>{n.whatsapp
+              ? <a href={wa} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 rounded-xl px-4 py-3 font-medium text-slate-700 hover:bg-green-50"><FaWhatsapp className="text-lg text-[#25D366]" />{n.label} <span className="ml-auto text-xs text-slate-400">WhatsApp</span></a>
+              : <Link to={n.to} className={cx('flex items-center gap-3 rounded-xl px-4 py-3 font-medium', active(n.to) ? 'bg-ice text-brand' : 'text-slate-700 hover:bg-sky-50')}><n.icon className="text-lg" />{n.label}</Link>}</li>
           ))}
           <li className="pt-2"><Link to={user ? `/${user.role}` : '/login'} className="flex h-12 items-center justify-center gap-2 rounded-xl bg-brand hover:bg-brand-dark font-semibold text-white">{user ? 'Go to Dashboard' : 'Login'}</Link></li>
         </ul>
@@ -159,7 +173,7 @@ function Footer({ site }: { site: SiteData | null }) {
           <h3 className="flex items-center gap-2 font-display text-sm font-semibold tracking-wide text-white uppercase"><LuPhone className="text-sky" /> Contact</h3>
           <ul className="mt-4 space-y-3 text-sm">
             <li className="flex gap-2"><LuMapPin className="mt-0.5 shrink-0 text-sky" />{s?.address}</li>
-            <li className="flex gap-2"><LuPhone className="mt-0.5 shrink-0 text-sky" />{s?.phone}</li>
+            <li><a href={whatsappUrl(s?.phone || SCHOOL.phone)} target="_blank" rel="noopener noreferrer" className="flex gap-2 transition hover:text-[#25D366]"><FaWhatsapp className="mt-0.5 shrink-0 text-[#25D366]" />{s?.phone} <span className="text-xs text-slate-400">(WhatsApp)</span></a></li>
             <li className="flex gap-2"><LuMail className="mt-0.5 shrink-0 text-sky" />{s?.email}</li>
             <li className="flex gap-2"><LuClock className="mt-0.5 shrink-0 text-sky" />{s?.hours}</li>
           </ul>
@@ -168,7 +182,7 @@ function Footer({ site }: { site: SiteData | null }) {
       <div className="relative border-t border-white/10">
         <div className="container-x flex flex-col items-center justify-between gap-2 py-5 text-xs text-slate-400 sm:flex-row">
           <p>© {new Date().getFullYear()} Abbas Public School. All rights reserved.</p>
-          <div className="flex gap-4"><Link to="/privacy" className="hover:text-sky">Privacy Policy</Link><Link to="/contact" className="hover:text-sky">Contact</Link></div>
+          <div className="flex gap-4"><Link to="/privacy" className="hover:text-sky">Privacy Policy</Link><a href={whatsappUrl(s?.phone || SCHOOL.phone)} target="_blank" rel="noopener noreferrer" className="hover:text-[#25D366]">Contact on WhatsApp</a></div>
         </div>
       </div>
     </footer>
@@ -189,6 +203,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
       <Navbar />
       <main id="main" className="flex-1">{children}</main>
       <Footer site={site} />
+      <SiteHelpers phone={site?.school?.phone} />
     </div>
   );
 }

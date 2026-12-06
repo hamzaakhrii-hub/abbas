@@ -2,8 +2,9 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { LuBadgeCheck, LuCalendarCheck, LuClipboardPen, LuCompass, LuImage, LuLibrary, LuPencil, LuSearch, LuShieldCheck, LuSmartphone, LuSparkle, LuStar, LuTrophy, LuArrowRight, LuAward, LuBookOpen, LuCalendarDays, LuChartBar, LuChevronLeft, LuChevronRight, LuClipboardCheck, LuGraduationCap, LuHeartHandshake, LuMail, LuMapPin, LuMegaphone, LuMessageSquare, LuMonitor, LuPhone, LuPin, LuSchool, LuUsers, LuX, LuClock, LuSend, LuCircleCheck } from 'react-icons/lu';
 import { Link } from '../../lib/router';
 import { Reveal } from '../../lib/motion';
-import { photo, type PhotoKey } from '../../../../shared/photos';
-import { SCHOOL } from '../../../../shared/school';
+import { photo, unsplash, type PhotoKey } from '../../../../shared/photos';
+import { FaWhatsapp } from 'react-icons/fa';
+import { SCHOOL, SPORTS, whatsappUrl } from '../../../../shared/school';
 import { Badge, Button, Input, Skeleton, Textarea, cx, useToast } from '../../components/ui';
 import { fmtDate } from '../../lib/format';
 import { useForm } from '../../lib/hooks';
@@ -204,6 +205,41 @@ export function WhyChooseUs() {
               </li>
             ))}
           </ol>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** Sports & games, each with its own photo. */
+export function SportsSection() {
+  return (
+    <section className="bg-navy py-20 text-white lg:py-24" id="sports">
+      <div className="container-x">
+        <Reveal className="mb-10 flex flex-col justify-between gap-4 md:flex-row md:items-end">
+          <div>
+            <p className="font-serif text-lg text-sky italic">Sports &amp; games</p>
+            <h2 className="mt-2 max-w-xl font-display text-3xl leading-tight font-bold sm:text-[2.6rem]">Every child plays. Every week.</h2>
+          </div>
+          <p className="max-w-md text-slate-300">PE periods for every class, school teams for older students, and an Annual Sports Day that parents never want to miss.</p>
+        </Reveal>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {SPORTS.map((sp, i) => (
+            <Reveal key={sp.name} delay={(i % 3) * 80}>
+              <article className="group relative h-80 overflow-hidden rounded-3xl bg-slate-800">
+                <Photo src={unsplash(sp.photo, 900)} alt={`${sp.name} at school`} className="absolute inset-0 transition duration-700 group-hover:scale-110" />
+                <div className="absolute inset-0 bg-gradient-to-t from-navy via-navy/40 to-transparent transition duration-500 group-hover:via-navy/60" />
+                <div className="absolute inset-x-0 bottom-0 p-6">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <h3 className="font-display text-2xl font-bold">{sp.name}</h3>
+                    <span className="font-urdu text-lg text-sky-200" lang="ur">{sp.ur}</span>
+                  </div>
+                  <p className="mt-2 max-h-0 overflow-hidden text-sm leading-relaxed text-slate-200 opacity-0 transition-all duration-500 group-hover:max-h-24 group-hover:opacity-100 max-lg:max-h-24 max-lg:opacity-100">{sp.text}</p>
+                  <span className="mt-3 block h-0.5 w-10 rounded-full bg-sky transition-all duration-500 group-hover:w-24" />
+                </div>
+              </article>
+            </Reveal>
+          ))}
         </div>
       </div>
     </section>
@@ -426,6 +462,12 @@ export function ContactSection() {
         <SectionHead icon={LuPhone} eyebrow="Contact us" title="Get in touch" subtitle="Have a question about admissions, fees or transport? Call us, email us, or send a message below and the school office will get back to you." />
         <div className="grid gap-6 lg:grid-cols-[1fr_1.2fr]">
           <Reveal variant="left" className="space-y-4">
+            <a href={whatsappUrl(s?.phone || SCHOOL.phone)} target="_blank" rel="noopener noreferrer"
+              className="btn-shine lift group flex items-center gap-4 rounded-[var(--radius-card)] bg-[#25D366] p-5 text-white shadow-lg shadow-green-900/15">
+              <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-white/20 text-3xl"><FaWhatsapp /></span>
+              <span className="flex-1"><strong className="block font-display text-lg">Chat with us on WhatsApp</strong><span className="text-sm text-green-50">Fastest way to reach the school office · {s?.phone ?? SCHOOL.phone}</span></span>
+              <LuArrowRight className="text-xl transition group-hover:translate-x-1" />
+            </a>
             {info.map((i) => (
               <div key={i.label} className="card flex items-start gap-4 p-5">
                 <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-ice text-xl text-brand"><i.icon /></span>

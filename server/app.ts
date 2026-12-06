@@ -31,10 +31,11 @@ export function createApp(db: DB, cfg: Config) {
     admissions: new RateLimiter(8, 3600_000),
     contact: new RateLimiter(6, 3600_000),
     track: new RateLimiter(30, 900_000),
+    assistant: new RateLimiter(40, 600_000),
   };
 
   const router = new Router()
-    .use(publicRoutes(limiters.admissions, limiters.contact, limiters.track))
+    .use(publicRoutes(limiters.admissions, limiters.contact, limiters.track, limiters.assistant))
     .use(authRoutes(limiters.loginAccount, limiters.loginIp))
     .use(commonRoutes())
     .use(staffRoutes())

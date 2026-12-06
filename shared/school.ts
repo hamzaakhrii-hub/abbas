@@ -12,6 +12,23 @@ export const SCHOOL = {
 
 export const GRADES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
 
+/** Opens a WhatsApp chat with a Pakistani number such as 0346-1989803. */
+export function whatsappUrl(phone: string, text = 'Assalam-o-Alaikum, I would like some information about Abbas Public School.') {
+  let d = phone.replace(/[^0-9]/g, '');
+  if (d.startsWith('0')) d = '92' + d.slice(1);
+  return `https://wa.me/${d}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
+}
+
+/** Games played at school (shown in the Sports section and used by the website helper). Photos: Unsplash, free licence. */
+export const SPORTS = [
+  { name: 'Cricket', ur: 'کرکٹ', photo: 'photo-1708147684485-7d0485087be3', text: 'Inter-house matches in winter and nets practice after school for the school team.' },
+  { name: 'Football', ur: 'فٹبال', photo: 'photo-1622659097509-4d56de14539e', text: 'Played in PE periods for all ages, with a junior and a senior team.' },
+  { name: 'Badminton', ur: 'بیڈمنٹن', photo: 'photo-1626224583764-f87db24ac4ea', text: 'Singles and doubles for girls and boys, with a yearly in-school tournament.' },
+  { name: 'Athletics & races', ur: 'دوڑ', photo: 'photo-1763639700456-e243b444c974', text: '100 m, relay and long jump — the heart of our Annual Sports Day.' },
+  { name: 'Table tennis', ur: 'ٹیبل ٹینس', photo: 'photo-1659303388076-de1535159d6c', text: 'A favourite indoor game during breaks and for older students.' },
+  { name: 'Fun races', ur: 'تفریحی دوڑیں', photo: 'photo-1763639700554-05bbc741768b', text: 'Sack race, spoon race and tug of war for the little ones on Sports Day.' },
+] as const;
+
 export type Role = 'admin' | 'teacher' | 'student' | 'parent';
 
 export const ANNOUNCEMENT_CATEGORIES = ['general', 'exam', 'admission', 'meeting', 'holiday', 'fee', 'event'] as const;

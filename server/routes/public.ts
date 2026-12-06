@@ -4,6 +4,7 @@ import { RateLimiter } from '../lib/security.ts';
 import { audit, saveUpload } from '../lib/util.ts';
 import { validateAdmission, validateContact, str } from '../../shared/validation.ts';
 import { newReference, notifyNewAdmission } from '../services/accounts.ts';
+import { answer } from '../services/assistant.ts';
 import { SCHOOL } from '../../shared/school.ts';
 
 export function schoolInfo(db: DB, mapsUrl = '') {
@@ -31,7 +32,7 @@ export function publicStats(db: DB) {
   };
 }
 
-export function publicRoutes(admissionLimiter: RateLimiter, contactLimiter: RateLimiter, trackLimiter: RateLimiter) {
+export function publicRoutes(admissionLimiter: RateLimiter, contactLimiter: RateLimiter, trackLimiter: RateLimiter, assistantLimiter?: RateLimiter) {
   const r = new Router('/api/public');
 
   r.get('/site', (ctx) => ({
@@ -60,6 +61,14 @@ export function publicRoutes(admissionLimiter: RateLimiter, contactLimiter: Rate
     const n = get(ctx.db, `SELECT id, title, body, category, is_pinned, is_important, event_date, published_at FROM announcements WHERE id = ? AND is_public = 1`, Number(ctx.params.id));
     if (!n) throw notFound('Notice not found.');
     return n;
+  });
+
+  // Website helper ("Aapa") — answers questions about the school in English, Urdu or Roman Urdu.
+  r.post('/assistant', async (ctx) => {
+    assistantLimiter?.consume(`ai:${ctx.ip}`, 'You have sent a lot of messages. Please wait a few minutes, or contact the school on WhatsApp.');
+    const message = str(ctx.body?.message).slice(0, 500);
+    if (!message) throw bad('Please type a question.');
+    return answer(ctx.db, message, { lang: str(ctx.body?.lang), history: ctx.body?.history });
   });
 
   r.get('/gallery', (ctx) => all(ctx.db, 'SELECT id, title, category, image_url FROM gallery_items ORDER BY sort_order, id'));

@@ -460,3 +460,23 @@ describe('to-do list and calendar', () => {
     assert.equal((await student.get('/api/calendar?from=2027-01-01&to=2028-01-01')).status, 400, 'range is capped');
   });
 });
+
+describe('website helper', () => {
+  test('answers in English, Roman Urdu and Urdu from school data, without login', async () => {
+    const c = new Client(s.base);
+    const en = await c.post('/api/public/assistant', { message: 'How do I apply for admission?' });
+    assert.equal(en.status, 200);
+    assert.equal(en.data.lang, 'en');
+    assert.match(en.data.reply, /reference number/i);
+    assert.match(en.data.whatsapp, /^https:\/\/wa\.me\/923461989803/);
+    const roman = await c.post('/api/public/assistant', { message: 'school ki timing kya hai' });
+    assert.equal(roman.data.lang, 'roman');
+    assert.match(roman.data.reply, /timing/i);
+    const ur = await c.post('/api/public/assistant', { message: 'کون سے کھیل ہوتے ہیں؟' });
+    assert.equal(ur.data.lang, 'ur');
+    assert.match(ur.data.reply, /کرکٹ/);
+    const sub = await c.post('/api/public/assistant', { message: 'Class 9 subjects' });
+    assert.match(sub.data.reply, /Physics/);
+    assert.equal((await c.post('/api/public/assistant', { message: '' })).status, 400);
+  });
+});

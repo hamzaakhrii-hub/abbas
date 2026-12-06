@@ -83,7 +83,7 @@ const NATIONAL_HOLIDAYS: [string, string][] = [
   ['08-14', 'Independence Day'], ['11-09', 'Iqbal Day'], ['12-25', 'Quaid-e-Azam Day'],
 ];
 
-function publicHolidays(from: string, to: string): CalendarItem[] {
+export function publicHolidays(from: string, to: string): CalendarItem[] {
   const out: CalendarItem[] = [];
   for (let y = Number(from.slice(0, 4)); y <= Number(to.slice(0, 4)); y++) {
     for (const [md, name] of NATIONAL_HOLIDAYS) {

@@ -3,7 +3,7 @@
  * Served straight from images.unsplash.com, which Unsplash asks sites to do.
  * The school can replace any of these with its own photos in Admin → Gallery.
  */
-const U = (id: string, w = 1600) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=75`;
+export const unsplash = (id: string, w = 1600) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=75`;
 
 export const PHOTO_IDS = {
   classroom: 'photo-1698993082050-19ca94c62fb8',   // students at their desks (Pakistan) — Assad Tanoli
@@ -18,7 +18,7 @@ export const PHOTO_IDS = {
 } as const;
 
 export type PhotoKey = keyof typeof PHOTO_IDS;
-export const photo = (key: PhotoKey, w = 1600) => U(PHOTO_IDS[key], w);
+export const photo = (key: PhotoKey, w = 1600) => unsplash(PHOTO_IDS[key], w);
 
 /** Default gallery for a new school (replaces the old drawings). */
 export const DEFAULT_GALLERY: [title: string, category: string, key: PhotoKey][] = [
