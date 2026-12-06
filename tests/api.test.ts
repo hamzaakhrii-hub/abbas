@@ -405,3 +405,58 @@ describe('fee challans', () => {
     assert.equal((await admin.put('/api/admin/settings', { challan: { late_fee: -1, validity_days: 5 } })).status, 400);
   });
 });
+
+describe('to-do list and calendar', () => {
+  test('each user has a private to-do list', async () => {
+    const teacher = await as(s.base, 'teacher');
+    assert.equal((await teacher.post('/api/todos', { title: '' })).status, 400);
+    assert.equal((await teacher.post('/api/todos', { title: 'Check copies', due_date: '2026-13-40' })).status, 400);
+    const t = await teacher.post('/api/todos', { title: 'Prepare Class 5 test', due_date: '2027-01-12', priority: 'high' });
+    assert.equal(t.status, 200);
+    assert.equal((await teacher.put(`/api/todos/${t.data.id}`, { is_done: true })).status, 200);
+    const mine = await teacher.get('/api/todos');
+    const row = mine.data.find((x: any) => x.id === t.data.id);
+    assert.equal(row.is_done, 1);
+    assert.ok(row.done_at);
+    assert.equal(row.priority, 'high');
+
+    const student = await as(s.base, 'student');
+    assert.ok(!(await student.get('/api/todos')).data.some((x: any) => x.id === t.data.id), 'others cannot see it');
+    assert.equal((await student.put(`/api/todos/${t.data.id}`, { title: 'hijack' })).status, 404);
+    await student.del(`/api/todos/${t.data.id}`);
+    assert.ok(get(s.db, 'SELECT 1 FROM todos WHERE id = ?', t.data.id), 'others cannot delete it');
+    assert.equal((await new Client(s.base).get('/api/todos')).status, 401);
+  });
+
+  test('calendar shows events by audience and class, plus holidays and tasks', async () => {
+    const admin = await as(s.base, 'admin');
+    const c9 = get<{ id: number }>(s.db, 'SELECT id FROM classes WHERE grade = 9')!.id;
+    assert.equal((await admin.post('/api/admin/calendar-events', { title: 'X', start_date: '2027-02-10' })).status, 400);
+    assert.equal((await admin.post('/api/admin/calendar-events', { title: 'Sports Day', start_date: '2027-02-12', end_date: '2027-02-10' })).status, 400);
+    const pub = await admin.post('/api/admin/calendar-events', { title: 'Spring Holidays', category: 'holiday', start_date: '2027-02-15', end_date: '2027-02-17', notify: true });
+    assert.equal(pub.status, 200);
+    assert.ok(pub.data.notified > 0);
+    await admin.post('/api/admin/calendar-events', { title: 'Staff Meeting', category: 'meeting', audience: 'staff', start_date: '2027-02-10', all_day: false, start_time: '14:00', end_time: '15:00' });
+    await admin.post('/api/admin/calendar-events', { title: 'Class 9 Trip', category: 'trip', start_date: '2027-02-11', class_id: c9 });
+
+    const student = await as(s.base, 'student'); // demo student is not in Class 9
+    await student.post('/api/todos', { title: 'Revise maths', due_date: '2027-02-09' });
+    const cal = await student.get('/api/calendar?from=2027-02-01&to=2027-02-28');
+    assert.equal(cal.status, 200);
+    const titles = cal.data.items.map((i: any) => i.title);
+    assert.ok(titles.includes('Spring Holidays'));
+    assert.ok(titles.includes('Kashmir Solidarity Day'), 'public holidays are included');
+    assert.ok(titles.includes('Revise maths'), 'own tasks are included');
+    assert.ok(!titles.includes('Staff Meeting'), 'staff-only events are hidden from students');
+    assert.ok(!titles.includes('Class 9 Trip'), 'other classes are hidden');
+    assert.equal(cal.data.can_edit, false);
+    assert.equal((await student.post('/api/admin/calendar-events', { title: 'Party', start_date: '2027-02-10' })).status, 403);
+
+    const teacher = await as(s.base, 'teacher');
+    const tcal = await teacher.get('/api/calendar?from=2027-02-01&to=2027-02-28');
+    const meeting = tcal.data.items.find((i: any) => i.title === 'Staff Meeting');
+    assert.equal(meeting.time, '14:00–15:00');
+    assert.ok(!tcal.data.items.some((i: any) => i.title === 'Revise maths'), "a student's tasks stay private");
+    assert.equal((await student.get('/api/calendar?from=2027-01-01&to=2028-01-01')).status, 400, 'range is capped');
+  });
+});

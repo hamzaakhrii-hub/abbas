@@ -448,3 +448,41 @@ CREATE TABLE activity_logs (
   KEY ix_activity_entity (entity, entity_id),
   CONSTRAINT fk_al_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
+
+-- School calendar events (added with the planner feature)
+CREATE TABLE calendar_events (
+  id           INT AUTO_INCREMENT PRIMARY KEY,
+  title        VARCHAR(150) NOT NULL,
+  description  TEXT NOT NULL,
+  category     ENUM('event','holiday','exam','meeting','sports','trip','other') NOT NULL DEFAULT 'event',
+  start_date   DATE NOT NULL,
+  end_date     DATE NOT NULL,
+  start_time   CHAR(5) NULL,
+  end_time     CHAR(5) NULL,
+  audience     ENUM('all','students','teachers','parents','staff') NOT NULL DEFAULT 'all',
+  class_id     INT NULL,
+  location     VARCHAR(150) NOT NULL DEFAULT '',
+  created_by   INT NULL,
+  created_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_calev_class FOREIGN KEY (class_id) REFERENCES classes(id) ON DELETE CASCADE,
+  CONSTRAINT fk_calev_user FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL,
+  CONSTRAINT chk_calev_dates CHECK (end_date >= start_date),
+  INDEX ix_calendar_events_dates (start_date, end_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Personal to-do lists
+CREATE TABLE todos (
+  id          INT AUTO_INCREMENT PRIMARY KEY,
+  user_id     INT NOT NULL,
+  title       VARCHAR(200) NOT NULL,
+  notes       TEXT NOT NULL,
+  due_date    DATE NULL,
+  priority    ENUM('low','normal','high') NOT NULL DEFAULT 'normal',
+  is_done     TINYINT(1) NOT NULL DEFAULT 0,
+  done_at     DATETIME NULL,
+  created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_todos_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  INDEX ix_todos_user (user_id, is_done, due_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

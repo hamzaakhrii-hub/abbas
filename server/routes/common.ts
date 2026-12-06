@@ -1,8 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { all, currentSession, get, run, type DB } from '../db.ts';
-import { Router, RawResponse, forbidden, int, notFound, type Ctx } from '../lib/http.ts';
-import { canViewStudent, requireAuth, studentOf, teacherOf, parentOf } from '../lib/auth.ts';
+import { all, currentSession, get, run, today, type DB } from '../db.ts';
+import { Router, RawResponse, bad, forbidden, int, notFound, type Ctx } from '../lib/http.ts';
+import { canViewStudent, requireAuth, requireRole, studentOf, teacherOf, parentOf } from '../lib/auth.ts';
+import { calendarItems, readRange, validateEvent, validateTodo } from '../services/planner.ts';
+import { audienceUserIds, audit, notify } from '../lib/util.ts';
 import { reportCard } from '../services/results.ts';
 import { classTimetable } from '../services/studentData.ts';
 import { challanData } from '../services/challan.ts';
@@ -39,6 +41,77 @@ export function upcoming(slots: any[], now = new Date(), tz = 'Asia/Karachi', li
 
 export function commonRoutes() {
   const r = new Router('/api');
+
+  // ---------------- to-do list (each user has their own) ----------------
+  r.get('/todos', requireAuth, (ctx) => all(ctx.db, `SELECT id, title, notes, due_date, priority, is_done, done_at, created_at FROM todos WHERE user_id = ?
+      ORDER BY is_done, CASE WHEN due_date IS NULL THEN 1 ELSE 0 END, due_date, CASE priority WHEN 'high' THEN 0 WHEN 'normal' THEN 1 ELSE 2 END, id DESC LIMIT 500`, ctx.user!.id));
+  r.post('/todos', requireAuth, (ctx) => {
+    const d = validateTodo(ctx.body ?? {});
+    const count = get<{ c: number }>(ctx.db, 'SELECT COUNT(*) c FROM todos WHERE user_id = ?', ctx.user!.id)!.c;
+    if (count >= 500) throw bad('Your list is full (500 tasks). Delete some completed tasks first.');
+    const id = run(ctx.db, 'INSERT INTO todos(user_id, title, notes, due_date, priority) VALUES (?,?,?,?,?)', ctx.user!.id, d.title, d.notes, d.due_date, d.priority).id;
+    return { id };
+  });
+  r.put('/todos/:id', requireAuth, (ctx) => {
+    const id = int(ctx.params.id);
+    const cur = get<any>(ctx.db, 'SELECT * FROM todos WHERE id = ? AND user_id = ?', id, ctx.user!.id);
+    if (!cur) throw notFound('Task not found.');
+    const b = ctx.body ?? {};
+    const d = 'title' in b ? validateTodo(b) : { title: cur.title, notes: cur.notes, due_date: cur.due_date, priority: cur.priority };
+    const done = 'is_done' in b ? (b.is_done ? 1 : 0) : cur.is_done;
+    run(ctx.db, `UPDATE todos SET title=?, notes=?, due_date=?, priority=?, is_done=?, done_at=CASE WHEN ?=1 THEN COALESCE(done_at, datetime('now')) ELSE NULL END, updated_at=datetime('now') WHERE id = ?`,
+      d.title, d.notes, d.due_date, d.priority, done, done, id);
+    return { ok: true };
+  });
+  r.delete('/todos/:id', requireAuth, (ctx) => {
+    run(ctx.db, 'DELETE FROM todos WHERE id = ? AND user_id = ?', int(ctx.params.id), ctx.user!.id);
+    return { ok: true };
+  });
+  r.post('/todos/clear-done', requireAuth, (ctx) => ({ deleted: run(ctx.db, 'DELETE FROM todos WHERE user_id = ? AND is_done = 1', ctx.user!.id).changes }));
+
+  // ---------------- calendar ----------------
+  r.get('/calendar', requireAuth, (ctx) => {
+    const { from, to } = readRange(ctx.query, today(ctx.db));
+    return { from, to, today: today(ctx.db), items: calendarItems(ctx.db, ctx.user!, from, to), can_edit: ctx.user!.role === 'admin' };
+  });
+  const adminOnly = requireRole('admin');
+  const saveEvent = (ctx: Ctx, id: number | null) => {
+    const d = validateEvent(ctx.body ?? {});
+    if (d.class_id && !get(ctx.db, 'SELECT 1 FROM classes WHERE id = ?', d.class_id)) throw bad('Please check the highlighted fields.', { class_id: 'Choose a class.' });
+    if (id === null) {
+      id = run(ctx.db, `INSERT INTO calendar_events(title, description, category, start_date, end_date, start_time, end_time, audience, class_id, location, created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+        d.title, d.description, d.category, d.start_date, d.end_date, d.start_time, d.end_time, d.audience, d.class_id, d.location, ctx.user!.id).id;
+      audit(ctx, 'create', 'calendar_event', id, { title: d.title });
+    } else {
+      const res = run(ctx.db, `UPDATE calendar_events SET title=?, description=?, category=?, start_date=?, end_date=?, start_time=?, end_time=?, audience=?, class_id=?, location=?, updated_at=datetime('now') WHERE id = ?`,
+        d.title, d.description, d.category, d.start_date, d.end_date, d.start_time, d.end_time, d.audience, d.class_id, d.location, id);
+      if (!res.changes) throw notFound('Event not found.');
+      audit(ctx, 'update', 'calendar_event', id, { title: d.title });
+    }
+    let notified = 0;
+    if (ctx.body?.notify) {
+      let users = audienceUserIds(ctx.db, d.audience).filter((u) => u !== ctx.user!.id);
+      if (d.class_id) {
+        const inClass = new Set(all<{ u: number }>(ctx.db, `SELECT sp.user_id u FROM student_profiles sp WHERE sp.class_id = ?
+            UNION SELECT pp.user_id FROM parent_profiles pp JOIN parent_student_links l ON l.parent_id = pp.id JOIN student_profiles sp ON sp.id = l.student_id WHERE sp.class_id = ?
+            UNION SELECT tp.user_id FROM teacher_profiles tp JOIN teacher_assignments ta ON ta.teacher_id = tp.id WHERE ta.class_id = ?
+            UNION SELECT id FROM users WHERE role = 'admin'`, d.class_id, d.class_id, d.class_id).map((r) => r.u));
+        users = users.filter((u) => inClass.has(u));
+      }
+      const when = d.start_date === d.end_date ? d.start_date : `${d.start_date} to ${d.end_date}`;
+      notified = notify(ctx.db, users, { type: 'announcement', title: `${d.category === 'holiday' ? 'Holiday' : 'Event'}: ${d.title}`, body: `${when}${d.start_time ? ` at ${d.start_time}` : ''}${d.location ? ` · ${d.location}` : ''}`, link: '/calendar', dedupeKey: `ev:${id}:${d.start_date}` });
+    }
+    return { id, notified };
+  };
+  r.get('/admin/calendar-events', adminOnly, (ctx) => all(ctx.db, `SELECT e.*, c.name class_name FROM calendar_events e LEFT JOIN classes c ON c.id = e.class_id WHERE e.end_date >= ? ORDER BY e.start_date LIMIT 300`, today(ctx.db)));
+  r.post('/admin/calendar-events', adminOnly, (ctx) => saveEvent(ctx, null));
+  r.put('/admin/calendar-events/:id', adminOnly, (ctx) => saveEvent(ctx, int(ctx.params.id)));
+  r.delete('/admin/calendar-events/:id', adminOnly, (ctx) => {
+    const id = int(ctx.params.id);
+    run(ctx.db, 'DELETE FROM calendar_events WHERE id = ?', id);
+    audit(ctx, 'delete', 'calendar_event', id);
+    return { ok: true };
+  });
 
   r.get('/notifications', requireAuth, (ctx) => {
     const items = all(ctx.db, `SELECT id, type, title, body, link, read_at, created_at FROM notifications WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT 50`, ctx.user!.id);

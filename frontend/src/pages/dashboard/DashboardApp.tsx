@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { LuActivity, LuBookOpen, LuCalendarCheck, LuCalendarDays, LuClipboardCheck, LuFileSpreadsheet, LuFileText, LuGraduationCap, LuImage, LuLayoutDashboard, LuMail, LuMegaphone, LuMessageSquare, LuNotebookPen, LuSchool, LuSettings, LuUser, LuUserPlus, LuUsers, LuWallet, LuZap, LuAward, LuHeartHandshake } from 'react-icons/lu';
+import { LuCalendarRange, LuListTodo, LuActivity, LuBookOpen, LuCalendarCheck, LuCalendarDays, LuClipboardCheck, LuFileSpreadsheet, LuFileText, LuGraduationCap, LuImage, LuLayoutDashboard, LuMail, LuMegaphone, LuMessageSquare, LuNotebookPen, LuSchool, LuSettings, LuUser, LuUserPlus, LuUsers, LuWallet, LuZap, LuAward, LuHeartHandshake } from 'react-icons/lu';
 import { matchPath, useLocation } from '../../lib/router';
 import type { User } from '../../lib/auth';
 import { DashboardLayout, type NavItem } from './Layout';
@@ -12,6 +12,7 @@ import { AdmissionsAdminPage, AnnouncementsAdminPage, FeesAdminPage } from './ad
 import { ActivityPage, AutomationPage, GalleryAdminPage, MessagesPage, ReportsPage, SettingsPage } from './admin/system';
 import { ParentDataPage, ParentHome, StudentDataPage, StudentHome, StudentProfilePage, TeacherHome } from './portals';
 import { EmptyState, Card } from '../../components/ui';
+import { CalendarPage, TodoPage } from './planner';
 
 type Routes = [string, (p: Record<string, string>) => ReactNode][];
 
@@ -34,6 +35,8 @@ const NAV: Record<User['role'], NavItem[]> = {
     { to: '/admin/announcements', label: 'Announcements', icon: LuMegaphone, section: 'Communication' },
     { to: '/admin/messages', label: 'Messages', icon: LuMail, section: 'Communication' },
     { to: '/admin/gallery', label: 'Gallery', icon: LuImage, section: 'Communication' },
+    { to: '/admin/calendar', label: 'Calendar', icon: LuCalendarRange, section: 'Planner' },
+    { to: '/admin/todos', label: 'To-do List', icon: LuListTodo, section: 'Planner' },
     { to: '/admin/automation', label: 'Automation', icon: LuZap, section: 'System' },
     { to: '/admin/activity', label: 'Activity Log', icon: LuActivity, section: 'System' },
     { to: '/admin/settings', label: 'Settings', icon: LuSettings, section: 'System' },
@@ -48,6 +51,8 @@ const NAV: Record<User['role'], NavItem[]> = {
     { to: '/teacher/materials', label: 'Study Materials', icon: LuFileText, section: 'Teaching' },
     { to: '/teacher/timetable', label: 'Timetable', icon: LuCalendarDays, section: 'Schedule' },
     { to: '/teacher/notices', label: 'Notices', icon: LuMegaphone, section: 'Schedule' },
+    { to: '/teacher/calendar', label: 'Calendar', icon: LuCalendarRange, section: 'Planner' },
+    { to: '/teacher/todos', label: 'To-do List', icon: LuListTodo, section: 'Planner' },
     { to: '/teacher/profile', label: 'Profile', icon: LuUser, section: 'Account' },
   ],
   student: [
@@ -59,6 +64,8 @@ const NAV: Record<User['role'], NavItem[]> = {
     { to: '/student/timetable', label: 'Timetable', icon: LuCalendarDays, section: 'Learning' },
     { to: '/student/fees', label: 'Fees', icon: LuWallet, section: 'School' },
     { to: '/student/notices', label: 'Notices', icon: LuMegaphone, section: 'School' },
+    { to: '/student/calendar', label: 'Calendar', icon: LuCalendarRange, section: 'Planner' },
+    { to: '/student/todos', label: 'To-do List', icon: LuListTodo, section: 'Planner' },
     { to: '/student/me', label: 'My Profile', icon: LuUser, section: 'Account' },
     { to: '/student/profile', label: 'Password', icon: LuSettings, section: 'Account' },
   ],
@@ -70,6 +77,8 @@ const NAV: Record<User['role'], NavItem[]> = {
     { to: '/parent/fees', label: 'Fees', icon: LuWallet, section: 'My Children' },
     { to: '/parent/feedback', label: 'Teacher Feedback', icon: LuMessageSquare, section: 'My Children' },
     { to: '/parent/notices', label: 'Notices', icon: LuMegaphone, section: 'School' },
+    { to: '/parent/calendar', label: 'Calendar', icon: LuCalendarRange, section: 'Planner' },
+    { to: '/parent/todos', label: 'To-do List', icon: LuListTodo, section: 'Planner' },
     { to: '/parent/profile', label: 'Profile', icon: LuUser, section: 'Account' },
   ],
 };
@@ -77,6 +86,8 @@ const NAV: Record<User['role'], NavItem[]> = {
 const ROUTES: Record<User['role'], Routes> = {
   admin: [
     ['/admin', () => <AdminHome />],
+    ['/admin/calendar', () => <CalendarPage />],
+    ['/admin/todos', () => <TodoPage />],
     ['/admin/students', () => <StudentsPage />],
     ['/admin/students/:id', (p) => <StudentDetail id={Number(p.id)} back="/admin/students" />],
     ['/admin/teachers', () => <TeachersPage />],
@@ -102,6 +113,8 @@ const ROUTES: Record<User['role'], Routes> = {
   ],
   teacher: [
     ['/teacher', () => <TeacherHome />],
+    ['/teacher/calendar', () => <CalendarPage />],
+    ['/teacher/todos', () => <TodoPage />],
     ['/teacher/classes', () => <ClassRoster />],
     ['/teacher/students/:id', (p) => <StudentDetail id={Number(p.id)} back="/teacher/classes" />],
     ['/teacher/attendance', () => <AttendanceManager />],
@@ -115,6 +128,8 @@ const ROUTES: Record<User['role'], Routes> = {
   ],
   student: [
     ['/student', () => <StudentHome />],
+    ['/student/calendar', () => <CalendarPage />],
+    ['/student/todos', () => <TodoPage />],
     ['/student/attendance', () => <StudentDataPage kind="attendance" />],
     ['/student/results', () => <StudentDataPage kind="results" />],
     ['/student/homework', () => <StudentDataPage kind="homework" />],
@@ -128,6 +143,8 @@ const ROUTES: Record<User['role'], Routes> = {
   ],
   parent: [
     ['/parent', () => <ParentHome />],
+    ['/parent/calendar', () => <CalendarPage />],
+    ['/parent/todos', () => <TodoPage />],
     ['/parent/attendance', () => <ParentDataPage kind="attendance" />],
     ['/parent/results', () => <ParentDataPage kind="results" />],
     ['/parent/homework', () => <ParentDataPage kind="homework" />],
