@@ -1,6 +1,7 @@
 // Views shared by several portals (student, parent, teacher, admin).
 import { useMemo, useState } from 'react';
 import { LuAward, LuBookOpen, LuCalendarDays, LuCircleCheck, LuClock, LuDownload, LuFileText, LuKeyRound, LuMegaphone, LuMessageSquare, LuPin, LuPrinter, LuSend, LuTrendingUp, LuUser, LuWallet, LuTriangleAlert, LuCircleX, LuMapPin } from 'react-icons/lu';
+import { StudentPhoto, PhotoControls } from '../../components/photo';
 import { useAuth } from '../../lib/auth';
 import { Link } from '../../lib/router';
 import { useApi, useForm } from '../../lib/hooks';
@@ -392,6 +393,8 @@ export function StudentDetail({ id, back }: { id: number; back: string }) {
   const { data, loading, error } = useApi<any>(`/api/staff/students/${id}`);
   const [tab, setTab] = useState('overview');
   const [card, setCard] = useState<any>(null);
+  const [photo, setPhoto] = useState<string | null | undefined>(undefined);
+  const { user: me } = useAuth();
   if (loading) return <LoadingBlock rows={8} />;
   if (error || !data) return <ErrorNote error={error ?? { message: 'Not found' }} />;
   const p = data.profile;
@@ -403,7 +406,12 @@ export function StudentDetail({ id, back }: { id: number; back: string }) {
       {tab === 'overview' && (
         <div className="grid gap-6 lg:grid-cols-3">
           <Card title="Profile" icon={LuUser} className="lg:col-span-1">
-            <div className="mb-4 flex items-center gap-3"><Avatar name={p.full_name} size="lg" /><div><p className="font-semibold">{p.full_name}</p><StatusBadge status={p.is_active ? 'active' : 'inactive'} /></div></div>
+            <div className="mb-4 flex items-center gap-4">
+              <StudentPhoto name={p.full_name} url={photo === undefined ? p.photo_url : photo} className="h-[110px] w-[90px] shrink-0 rounded-xl border border-slate-200 bg-slate-50" />
+              <div className="space-y-1.5"><p className="font-semibold">{p.full_name}</p><StatusBadge status={p.is_active ? 'active' : 'inactive'} />
+                {me?.role === 'admin' && <div><PhotoControls studentId={p.id} hasPhoto={!!(photo === undefined ? p.photo_url : photo)} onChange={setPhoto} /></div>}
+              </div>
+            </div>
             <dl className="space-y-2.5 text-sm">
               {[['Username', p.username], ['Date of birth', fmtDate(p.date_of_birth)], ['Gender', titleCase(p.gender)], ['Guardian', p.guardian_name], ['Guardian phone', p.guardian_phone], ['Class teacher', p.class_teacher?.full_name ?? '—'], ['Enrolled', fmtDate(p.enrolled_on)]].map(([k, v]) => (
                 <div key={k} className="flex justify-between gap-3"><dt className="text-slate-500">{k}</dt><dd className="text-right font-medium">{v}</dd></div>))}

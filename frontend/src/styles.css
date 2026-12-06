@@ -209,7 +209,11 @@
 .idcard-head strong { display: block; font-family: "Poppins", sans-serif; font-size: 3.4mm; line-height: 1.1; }
 .idcard-head span { display: block; font-size: 2.1mm; opacity: .85; }
 .idcard-body { flex: 1; display: flex; gap: 3mm; padding: 2.2mm 3mm 1mm; }
-.idcard-photo { width: 18mm; height: 22mm; border: 0.3mm dashed #94A3B8; border-radius: 1.5mm; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: "Poppins", sans-serif; font-weight: 700; font-size: 5mm; color: #0284C7; background: #F0F9FF; flex-shrink: 0; }
+.idcard-photo { width: 18mm; height: 22mm; overflow: hidden; border: 0.3mm dashed #94A3B8; border-radius: 1.5mm; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: "Poppins", sans-serif; font-weight: 700; font-size: 5mm; color: #0284C7; background: #F0F9FF; flex-shrink: 0; }
+.idcard-photo img { width: 100%; height: 100%; object-fit: cover; border-radius: 1.2mm; }
+.idcard-wrap { break-inside: avoid; }
+.idcard-tools { display: flex; justify-content: center; padding: 1mm 0 2mm; }
+@media print { .idcard-tools { display: none; } }
 .idcard-photo small { font-size: 1.8mm; font-weight: 400; color: #94A3B8; font-family: "Inter", sans-serif; }
 .idcard dl { margin: 0; font-size: 2.3mm; line-height: 1.25; min-width: 0; }
 .idcard dt { color: #64748B; font-size: 1.8mm; text-transform: uppercase; letter-spacing: .02em; }

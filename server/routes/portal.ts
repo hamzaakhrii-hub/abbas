@@ -71,7 +71,7 @@ export function portalRoutes() {
   r.get('/parent/children', parent, (ctx) => {
     const p = parentOf(ctx.db, ctx.user!.id);
     if (!p) throw notFound('Parent profile not found.');
-    return all(ctx.db, `SELECT sp.id, u.full_name, c.name class_name, sp.roll_no, l.relationship, COALESCE(a.percentage, 100) attendance_pct,
+    return all(ctx.db, `SELECT sp.id, u.full_name, c.name class_name, sp.roll_no, l.relationship, CASE WHEN sp.photo IS NULL THEN NULL ELSE '/api/students/' || sp.id || '/photo?v=' || substr(sp.photo, 1, 13) END photo_url, COALESCE(a.percentage, 100) attendance_pct,
         COALESCE((SELECT SUM(amount - discount - amount_paid) FROM fee_records f WHERE f.student_id = sp.id AND f.status != 'paid'), 0) fee_balance
         FROM parent_student_links l JOIN student_profiles sp ON sp.id = l.student_id JOIN users u ON u.id = sp.user_id JOIN classes c ON c.id = sp.class_id
         LEFT JOIN attendance_summaries a ON a.student_id = sp.id AND a.session_id = sp.session_id WHERE l.parent_id = ? AND u.is_active = 1 ORDER BY c.grade`, p.id);

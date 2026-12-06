@@ -4,6 +4,7 @@ import { useApi, useLocalState } from '../../lib/hooks';
 import { Link } from '../../lib/router';
 import { useAuth } from '../../lib/auth';
 import { fmtDate, money, pct } from '../../lib/format';
+import { StudentPhoto } from '../../components/photo';
 import { Alert, Avatar, Badge, Card, EmptyState, ErrorNote, LoadingBlock, LoadingCards, PageHeader, Progress, StatCard, cx } from '../../components/ui';
 import { AttendanceView, FeedbackList, FeesView, HomeworkList, MaterialsList, ReportCard, ResultsView, UpcomingClasses } from './shared';
 
@@ -134,7 +135,7 @@ export function StudentProfilePage() {
       <PageHeader title="My profile" subtitle="Contact the school office to correct any details." />
       <Card>
         <div className="flex flex-col gap-6 sm:flex-row">
-          <div className="flex flex-col items-center gap-2 sm:w-48"><Avatar name={data.full_name} size="lg" /><p className="text-center font-display font-semibold">{data.full_name}</p><Badge>{data.class_name}</Badge></div>
+          <div className="flex flex-col items-center gap-2 sm:w-48"><StudentPhoto name={data.full_name} url={data.photo_url} className="h-[134px] w-[110px] rounded-2xl border border-slate-200 bg-slate-50" /><p className="text-center font-display font-semibold">{data.full_name}</p><Badge>{data.class_name}</Badge></div>
           <dl className="grid flex-1 gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
             {[['Admission no.', data.admission_no], ['Roll number', `#${data.roll_no}`], ['Session', data.session_name], ['Date of birth', fmtDate(data.date_of_birth)], ['Gender', data.gender], ['Username', data.username],
               ['Guardian', data.guardian_name], ['Guardian phone', data.guardian_phone], ['Class teacher', data.class_teacher?.full_name ?? '—'], ['Address', data.address]].map(([k, v]) => (
@@ -163,7 +164,7 @@ export function ParentShell({ children }: { children: ReactNode }) {
         {data.map((c) => (
           <button key={c.id} onClick={() => setChildId(c.id)} aria-pressed={childId === c.id}
             className={cx('flex items-center gap-3 rounded-2xl border bg-white px-4 py-3 text-left transition', childId === c.id ? 'border-sky shadow-[var(--shadow-soft)] ring-2 ring-sky/30' : 'border-slate-200 hover:border-sky')}>
-            <Avatar name={c.full_name} size="sm" />
+            {c.photo_url ? <img src={c.photo_url} alt="" className="size-8 shrink-0 rounded-full object-cover" /> : <Avatar name={c.full_name} size="sm" />}
             <span><span className="block text-sm font-semibold">{c.full_name}</span><span className="text-xs text-slate-500">{c.class_name} · #{c.roll_no} · {pct(c.attendance_pct, 0)} attendance</span></span>
           </button>
         ))}

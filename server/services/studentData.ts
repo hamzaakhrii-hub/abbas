@@ -6,11 +6,13 @@ import { attendanceSettings } from './attendance.ts';
 
 export function studentProfile(db: DB, studentId: number) {
   const p = get<any>(db, `SELECT sp.id, sp.user_id, u.full_name, u.username, u.email, u.phone, u.is_active, sp.admission_no, sp.roll_no,
-      sp.date_of_birth, sp.gender, sp.guardian_name, sp.guardian_phone, sp.address, sp.enrolled_on, sp.class_id, sp.session_id,
+      sp.date_of_birth, sp.gender, sp.guardian_name, sp.guardian_phone, sp.address, sp.enrolled_on, sp.class_id, sp.session_id, sp.photo,
       c.name class_name, c.grade, c.room, a.name session_name
       FROM student_profiles sp JOIN users u ON u.id = sp.user_id JOIN classes c ON c.id = sp.class_id
       JOIN academic_sessions a ON a.id = sp.session_id WHERE sp.id = ?`, studentId);
   if (!p) throw notFound('Student not found.');
+  p.photo_url = p.photo ? `/api/students/${p.id}/photo?v=${String(p.photo).slice(0, 13)}` : null;
+  delete p.photo;
   p.class_teacher = get<any>(db, `SELECT u.full_name, u.phone FROM teacher_assignments ta JOIN teacher_profiles tp ON tp.id = ta.teacher_id
       JOIN users u ON u.id = tp.user_id WHERE ta.class_id = ? AND ta.session_id = ? AND ta.is_class_teacher = 1 LIMIT 1`, p.class_id, p.session_id) ?? null;
   p.parents = all(db, `SELECT u.full_name, u.phone, l.relationship FROM parent_student_links l JOIN parent_profiles pp ON pp.id = l.parent_id

@@ -1,8 +1,10 @@
 // Leave applications, staff attendance, complaints & suggestions, new session / promotion, ID cards and certificates.
+import fs from 'node:fs';
+import path from 'node:path';
 import { all, currentSession, get, run, today, tx } from '../db.ts';
-import { Router, bad, forbidden, int, notFound, type Ctx } from '../lib/http.ts';
-import { assertClassAccess, parentOf, requireAuth, requireRole, studentOf, teacherOf } from '../lib/auth.ts';
-import { addDays, adminIds, audit, classTeacherUserIds, notify, studentUserIds } from '../lib/util.ts';
+import { Router, RawResponse, bad, forbidden, int, notFound, type Ctx } from '../lib/http.ts';
+import { assertClassAccess, canViewStudent, parentOf, requireAuth, requireRole, studentOf, teacherOf } from '../lib/auth.ts';
+import { addDays, adminIds, audit, classTeacherUserIds, mimeFor, notify, saveUpload, studentUserIds } from '../lib/util.ts';
 import { recomputeSummary } from '../services/attendance.ts';
 import { schoolInfo } from './public.ts';
 import { DATE_RE, isValidDate, str } from '../../shared/validation.ts';
@@ -38,8 +40,40 @@ function schoolDays(from: string, to: string): string[] {
   return out;
 }
 
+/** Private URL of a student's photo (null if none). The ?v= part changes when the photo changes, so browsers refresh it. */
+export const photoUrl = (id: number, photo: string | null | undefined) => (photo ? `/api/students/${id}/photo?v=${photo.slice(0, 13)}` : null);
+const photoDir = (ctx: Ctx) => path.join(ctx.cfg.uploadDir, 'photos');
+
 export function extrasRoutes() {
   const r = new Router('/api');
+
+  // ======================= Student photos (private: only people who may see the student) =======================
+  r.get('/students/:id/photo', requireAuth, (ctx) => {
+    const id = int(ctx.params.id, 'student');
+    if (!canViewStudent(ctx, id)) throw forbidden();
+    const p = get<{ photo: string | null }>(ctx.db, 'SELECT photo FROM student_profiles WHERE id = ?', id);
+    const file = p?.photo ? path.join(photoDir(ctx), path.basename(p.photo)) : '';
+    if (!file || !fs.existsSync(file)) throw notFound('No photo.');
+    return new RawResponse(fs.readFileSync(file), { 'Content-Type': mimeFor(file), 'Cache-Control': 'private, max-age=86400' });
+  });
+  r.post('/admin/students/:id/photo', admin, (ctx) => {
+    const id = int(ctx.params.id, 'student');
+    const cur = get<{ photo: string | null }>(ctx.db, 'SELECT photo FROM student_profiles WHERE id = ?', id);
+    if (!cur) throw notFound('Student not found.');
+    const f = saveUpload(photoDir(ctx), ctx.body?.file, { allowed: ['image/jpeg', 'image/png', 'image/webp'], maxBytes: 3 * 1024 * 1024 });
+    if (!f) throw bad('Choose a photo to upload.');
+    run(ctx.db, 'UPDATE student_profiles SET photo = ? WHERE id = ?', f.storedName, id);
+    if (cur.photo) fs.rmSync(path.join(photoDir(ctx), path.basename(cur.photo)), { force: true });
+    audit(ctx, 'upload_photo', 'student', id);
+    return { photo_url: photoUrl(id, f.storedName) };
+  });
+  r.delete('/admin/students/:id/photo', admin, (ctx) => {
+    const id = int(ctx.params.id, 'student');
+    const cur = get<{ photo: string | null }>(ctx.db, 'SELECT photo FROM student_profiles WHERE id = ?', id);
+    if (cur?.photo) fs.rmSync(path.join(photoDir(ctx), path.basename(cur.photo)), { force: true });
+    run(ctx.db, 'UPDATE student_profiles SET photo = NULL WHERE id = ?', id);
+    return { ok: true };
+  });
 
   // ======================= Leave applications =======================
   r.get('/leave', requireAuth, (ctx) => {
@@ -277,10 +311,10 @@ export function extrasRoutes() {
     const ids = (ctx.query.get('ids') ?? '').split(',').map(Number).filter((n) => n > 0).slice(0, 200);
     const where = ids.length ? `sp.id IN (${ids.map(() => '?').join(',')})` : 'sp.session_id = ? AND (? IS NULL OR sp.class_id = ?)';
     const args = ids.length ? ids : [s.id, classId, classId];
-    const students = all(ctx.db, `SELECT sp.id, u.full_name, sp.admission_no, sp.roll_no, sp.date_of_birth, sp.gender, sp.guardian_name, sp.guardian_phone, sp.address, c.name class_name
+    const students = all<any>(ctx.db, `SELECT sp.id, u.full_name, sp.admission_no, sp.roll_no, sp.date_of_birth, sp.gender, sp.guardian_name, sp.guardian_phone, sp.address, sp.photo, c.name class_name
         FROM student_profiles sp JOIN users u ON u.id = sp.user_id JOIN classes c ON c.id = sp.class_id
         WHERE ${where} AND sp.status = 'active' AND u.is_active = 1 ORDER BY c.grade, sp.roll_no LIMIT 400`, ...args);
-    return { session: s, school: schoolInfo(ctx.db), students };
+    return { session: s, school: schoolInfo(ctx.db), students: students.map(({ photo, ...x }) => ({ ...x, photo_url: photoUrl(x.id, photo) })) };
   });
 
   r.get('/admin/certificates', admin, (ctx) => all(ctx.db, `SELECT ce.id, ce.type, ce.serial_no, ce.issued_at, u.full_name, c.name class_name

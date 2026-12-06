@@ -625,3 +625,27 @@ describe('new session and promotion', () => {
     assert.ok(get<{ c: number }>(s.db, 'SELECT COUNT(*) c FROM teacher_assignments WHERE session_id = ?', cur.id)!.c > 0, 'teacher setup copied');
   });
 });
+
+describe('student photos', () => {
+  test('admin uploads a photo; it appears on the ID card list and profile; only allowed people can see it', async () => {
+    const admin = await as(s.base, 'admin');
+    const sid = demoStudentId();
+    const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    assert.equal((await admin.post(`/api/admin/students/${sid}/photo`, { file: { name: 'x.pdf', data: tinyPdfBase64() } })).status, 400, 'only images');
+    const up = await admin.post(`/api/admin/students/${sid}/photo`, { file: { name: 'me.png', data: png } });
+    assert.equal(up.status, 200);
+    assert.match(up.data.photo_url, new RegExp(`^/api/students/${sid}/photo\\?v=`));
+    const student = await as(s.base, 'student');
+    const me = await student.get('/api/student/profile');
+    assert.equal(me.data.photo_url, up.data.photo_url);
+    const img = await fetch(s.base + up.data.photo_url, { headers: { cookie: student.cookie } });
+    assert.equal(img.status, 200);
+    assert.equal(img.headers.get('content-type'), 'image/png');
+    assert.equal((await fetch(s.base + `/api/students/${otherStudentId()}/photo`, { headers: { cookie: student.cookie } })).status, 403, 'not another child');
+    assert.equal((await fetch(s.base + up.data.photo_url)).status, 401, 'not public');
+    const cls = get<{ class_id: number }>(s.db, 'SELECT class_id FROM student_profiles WHERE id = ?', sid)!.class_id;
+    const cards = await admin.get(`/api/admin/id-cards?class_id=${cls}`);
+    assert.equal(cards.data.students.find((x: any) => x.id === sid)?.photo_url, up.data.photo_url);
+    assert.equal((await student.post(`/api/admin/students/${sid}/photo`, { file: { name: 'me.png', data: png } })).status, 403);
+  });
+});

@@ -1,4 +1,5 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { PhotoControls } from '../../components/photo';
 import { LuArrowLeft, LuPrinter } from 'react-icons/lu';
 import { useApi } from '../../lib/hooks';
 import { useLocation } from '../../lib/router';
@@ -37,17 +38,27 @@ export function IdCardsPrint() {
   const { students, session, school } = data;
   const valid = fmtDate(session.end_date, { month: 'short', year: 'numeric' });
   return (
-    <PrintShell title={`ID cards · ${students.length} students`} hint="A4 portrait · 10 cards per page">
+    <PrintShell title={`ID cards · ${students.length} students`} hint={`A4 portrait · 10 per page · ${students.filter((x: any) => x.photo_url).length} with photo — click “Upload photo” under a card`}>
       {!students.length ? <p className="p-6 text-center text-slate-500">No students in this class.</p> : (
         <div className="idcard-grid">
-          {students.map((s: any) => (
-            <article key={s.id} className="idcard">
+          {students.map((s: any) => <IdCard key={s.id} s={s} valid={valid} phone={school.phone} />)}
+        </div>
+      )}
+    </PrintShell>
+  );
+}
+
+function IdCard({ s, valid, phone }: { s: any; valid: string; phone: string }) {
+  const [url, setUrl] = useState<string | null>(s.photo_url);
+  return (
+    <div className="idcard-wrap">
+            <article className="idcard">
               <header className="idcard-head">
                 <img src="/images/logo.svg" alt="" />
                 <div><strong>Abbas Public School</strong><span>Learn Today, Lead Tomorrow</span></div>
               </header>
               <div className="idcard-body">
-                <div className="idcard-photo">{initials(s.full_name)}<small>Photo</small></div>
+                <div className="idcard-photo">{url ? <img src={url} alt="" /> : <>{initials(s.full_name)}<small>Photo</small></>}</div>
                 <dl>
                   <dt>Name</dt><dd className="idcard-name">{s.full_name}</dd>
                   <dt>Father / Guardian</dt><dd>{s.guardian_name}</dd>
@@ -56,13 +67,11 @@ export function IdCardsPrint() {
                 </dl>
               </div>
               <footer className="idcard-foot">
-                <span>DOB {fmtDate(s.date_of_birth)}</span><span>Valid till {valid}</span><span>{school.phone}</span>
+                <span>DOB {fmtDate(s.date_of_birth)}</span><span>Valid till {valid}</span><span>{phone}</span>
               </footer>
             </article>
-          ))}
-        </div>
-      )}
-    </PrintShell>
+            <div className="idcard-tools no-print"><PhotoControls compact studentId={s.id} hasPhoto={!!url} onChange={setUrl} /></div>
+    </div>
   );
 }
 
