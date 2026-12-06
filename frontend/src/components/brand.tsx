@@ -1,17 +1,30 @@
 // Original logo mark and illustrations for Abbas Public School (replaceable with real artwork/photos).
 import type { CSSProperties } from 'react';
 
+/** School crest: shield with a star (to lead), rays and an open book (to learn). Same artwork as /images/logo.svg. */
 export function LogoMark({ className = 'size-10' }: { className?: string }) {
   return (
-    <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
+    <svg viewBox="0 0 64 72" className={className} aria-hidden="true">
       <defs>
-        <linearGradient id="lg-shield" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#38BDF8" /><stop offset="1" stopColor="#0284C7" /></linearGradient>
+        <linearGradient id="lm-field" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#0EA5E9" /><stop offset="1" stopColor="#0369A1" /></linearGradient>
+        <linearGradient id="lm-gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#FCD34D" /><stop offset="1" stopColor="#E9A21B" /></linearGradient>
       </defs>
-      <path d="M24 3 6 9v13c0 11.5 7.6 19.8 18 23 10.4-3.2 18-11.5 18-23V9L24 3Z" fill="url(#lg-shield)" />
-      <path d="M24 3 6 9v13c0 11.5 7.6 19.8 18 23V3Z" fill="#fff" opacity=".12" />
-      <path d="M13 22.5c4-1.6 7.6-1.2 11 1.2 3.4-2.4 7-2.8 11-1.2v11c-4-1.6-7.6-1.2-11 1.2-3.4-2.4-7-2.8-11-1.2v-11Z" fill="#fff" />
-      <path d="M24 23.7v11.2" stroke="#0284C7" strokeWidth="1.4" />
-      <path d="m24 9.5 1.9 3.9 4.3.6-3.1 3 .7 4.2-3.8-2-3.8 2 .7-4.2-3.1-3 4.3-.6L24 9.5Z" fill="#FDE68A" />
+      <path d="M32 2 5 10.5v22.2C5 50.6 16.6 63.8 32 70c15.4-6.2 27-19.4 27-37.3V10.5L32 2Z" fill="#0B2545"/>
+      <path d="M32 6.3 9 13.6v19.1c0 15.6 9.7 27.2 23 32.9 13.3-5.7 23-17.3 23-32.9V13.6L32 6.3Z" fill="url(#lm-field)"/>
+      <path d="M32 6.3 9 13.6v19.1c0 15.6 9.7 27.2 23 32.9 13.3-5.7 23-17.3 23-32.9V13.6L32 6.3Z" fill="none" stroke="url(#lm-gold)" strokeWidth="1.4"/>
+      <path d="M9.7 14.1 32 7l22.3 7.1v6.3H9.7z" fill="#0B2545" opacity=".55"/>
+      <path d="m32 8.9 1.9 3.9 4.3.6-3.1 3 .7 4.2-3.8-2-3.8 2 .7-4.2-3.1-3 4.3-.6z" fill="url(#lm-gold)"/>
+      <g stroke="url(#lm-gold)" strokeWidth="2" strokeLinecap="round">
+      <path d="M32 26v4.6"/><path d="m23.8 28.4 2.4 3.9"/><path d="m40.2 28.4-2.4 3.9"/><path d="m17.4 33.4 3.6 2.6"/><path d="m46.6 33.4-3.6 2.6"/>
+      </g>
+      <path d="M14.5 38.5c6.3-2.4 12.1-1.9 17.5 1.8 5.4-3.7 11.2-4.2 17.5-1.8v16.2c-6.3-2.4-12.1-1.9-17.5 1.8-5.4-3.7-11.2-4.2-17.5-1.8V38.5Z" fill="#fff"/>
+      <path d="M14.5 54.7c6.3-2.4 12.1-1.9 17.5 1.8 5.4-3.7 11.2-4.2 17.5-1.8v1.9c-6.3-2.1-12.1-1.6-17.5 2-5.4-3.6-11.2-4.1-17.5-2v-1.9Z" fill="#BAE6FD"/>
+      <path d="M32 40.3v16.2" stroke="#0369A1" strokeWidth="1.2"/>
+      <g stroke="#7DD3FC" strokeWidth="1" strokeLinecap="round">
+      <path d="M18.5 43.2c3.3-.8 6.4-.5 9.4.9"/><path d="M18.5 47.2c3.3-.8 6.4-.5 9.4.9"/><path d="M18.5 51.2c3.3-.8 6.4-.5 9.4.9"/>
+      <path d="M45.5 43.2c-3.3-.8-6.4-.5-9.4.9"/><path d="M45.5 47.2c-3.3-.8-6.4-.5-9.4.9"/><path d="M45.5 51.2c-3.3-.8-6.4-.5-9.4.9"/>
+      </g>
+      <path d="M38.5 39.4v7.8l1.7-1.3 1.7 1.3v-8.6" fill="#E9A21B"/>
     </svg>
   );
 }
@@ -19,7 +32,7 @@ export function LogoMark({ className = 'size-10' }: { className?: string }) {
 export function Logo({ light = false, compact = false }: { light?: boolean; compact?: boolean }) {
   return (
     <span className="flex items-center gap-2.5">
-      <LogoMark className="size-10 shrink-0 drop-shadow-sm" />
+      <LogoMark className="h-11 w-10 shrink-0 drop-shadow-sm" />
       {!compact && (
         <span className="leading-tight">
           <span className={`block font-display text-[1.05rem] font-bold ${light ? 'text-white' : 'text-navy'}`}>Abbas Public School</span>

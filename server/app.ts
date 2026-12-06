@@ -98,10 +98,13 @@ export function createApp(db: DB, cfg: Config) {
   }
 
   // robots.txt and sitemap.xml, built for whatever address the site is served from.
+  function originOf(req: IncomingMessage) {
+    const host = String(req.headers['x-forwarded-host'] ?? req.headers.host ?? 'localhost').split(',')[0].trim().replace(/[^A-Za-z0-9.:-]/g, '');
+    const proto = String(req.headers['x-forwarded-proto'] ?? (host.startsWith('localhost') ? 'http' : 'https')).split(',')[0].trim() === 'http' ? 'http' : 'https';
+    return (cfg.appOrigin || `${proto}://${host}`).replace(/\/$/, '');
+  }
   function seoFile(req: IncomingMessage, res: ServerResponse, name: string) {
-    const host = String(req.headers['x-forwarded-host'] ?? req.headers.host ?? 'localhost').split(',')[0].trim();
-    const proto = String(req.headers['x-forwarded-proto'] ?? (host.startsWith('localhost') ? 'http' : 'https')).split(',')[0].trim();
-    const origin = (cfg.appOrigin || `${proto}://${host}`).replace(/\/$/, '');
+    const origin = originOf(req);
     if (name === '/robots.txt') {
       res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' });
       return res.end(['User-agent: *', 'Allow: /', ...['/admin', '/teacher', '/student', '/parent', '/challan', '/api/', '/login', '/forgot-password', '/reset-password'].map((p) => `Disallow: ${p}`), '', `Sitemap: ${origin}/sitemap.xml`, ''].join('\n'));
@@ -130,6 +133,8 @@ export function createApp(db: DB, cfg: Config) {
       'Cache-Control': ext === '.html' ? 'no-cache' : isAsset ? 'public, max-age=86400' : 'public, max-age=3600',
     });
     if (req.method === 'HEAD') return res.end();
+    // index.html carries absolute links for link previews (WhatsApp/Facebook need a full address)
+    if (ext === '.html') return res.end(fs.readFileSync(send, 'utf8').replaceAll('%ORIGIN%', originOf(req)));
     fs.createReadStream(send).pipe(res);
   }
 

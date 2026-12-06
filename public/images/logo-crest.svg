@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 240 240" role="img" aria-label="Abbas Public School — Learn Today, Lead Tomorrow">
+  <defs>
+    <linearGradient id="c-field" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0EA5E9"/><stop offset="1" stop-color="#0369A1"/></linearGradient>
+    <linearGradient id="c-gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FCD34D"/><stop offset="1" stop-color="#E9A21B"/></linearGradient>
+    <path id="c-arc" d="M34 116 A86 86 0 0 1 206 116"/>
+  </defs>
+  <circle cx="120" cy="116" r="110" fill="#fff" stroke="#0B2545" stroke-width="5"/>
+  <circle cx="120" cy="116" r="102" fill="none" stroke="url(#c-gold)" stroke-width="1.6"/>
+  <text font-family="Poppins, Montserrat, 'Segoe UI', Arial, sans-serif" font-weight="700" font-size="15" letter-spacing="2.2" fill="#0B2545"><textPath xlink:href="#c-arc" href="#c-arc" startOffset="50%" text-anchor="middle">ABBAS PUBLIC SCHOOL</textPath></text>
+  <path d="m31 128 1.6 3.3 3.6.5-2.6 2.5.6 3.6-3.2-1.7-3.2 1.7.6-3.6-2.6-2.5 3.6-.5z" fill="url(#c-gold)"/>
+  <path d="m209 128 1.6 3.3 3.6.5-2.6 2.5.6 3.6-3.2-1.7-3.2 1.7.6-3.6-2.6-2.5 3.6-.5z" fill="url(#c-gold)"/>
+  <g transform="translate(73 52) scale(1.47)">
+    <!-- shield -->
+  <path d="M32 2 5 10.5v22.2C5 50.6 16.6 63.8 32 70c15.4-6.2 27-19.4 27-37.3V10.5L32 2Z" fill="#0B2545"/>
+  <path d="M32 6.3 9 13.6v19.1c0 15.6 9.7 27.2 23 32.9 13.3-5.7 23-17.3 23-32.9V13.6L32 6.3Z" fill="url(#c-field)"/>
+  <path d="M32 6.3 9 13.6v19.1c0 15.6 9.7 27.2 23 32.9 13.3-5.7 23-17.3 23-32.9V13.6L32 6.3Z" fill="none" stroke="url(#c-gold)" stroke-width="1.4"/>
+  <!-- chief with star -->
+  <path d="M9.7 14.1 32 7l22.3 7.1v6.3H9.7z" fill="#0B2545" opacity=".55"/>
+  <path d="m32 8.9 1.9 3.9 4.3.6-3.1 3 .7 4.2-3.8-2-3.8 2 .7-4.2-3.1-3 4.3-.6z" fill="url(#c-gold)"/>
+  <!-- rays of knowledge -->
+  <g stroke="url(#c-gold)" stroke-width="2" stroke-linecap="round">
+    <path d="M32 26v4.6"/><path d="m23.8 28.4 2.4 3.9"/><path d="m40.2 28.4-2.4 3.9"/><path d="m17.4 33.4 3.6 2.6"/><path d="m46.6 33.4-3.6 2.6"/>
+  </g>
+  <!-- open book -->
+  <path d="M14.5 38.5c6.3-2.4 12.1-1.9 17.5 1.8 5.4-3.7 11.2-4.2 17.5-1.8v16.2c-6.3-2.4-12.1-1.9-17.5 1.8-5.4-3.7-11.2-4.2-17.5-1.8V38.5Z" fill="#fff"/>
+  <path d="M14.5 54.7c6.3-2.4 12.1-1.9 17.5 1.8 5.4-3.7 11.2-4.2 17.5-1.8v1.9c-6.3-2.1-12.1-1.6-17.5 2-5.4-3.6-11.2-4.1-17.5-2v-1.9Z" fill="#BAE6FD"/>
+  <path d="M32 40.3v16.2" stroke="#0369A1" stroke-width="1.2"/>
+  <g stroke="#7DD3FC" stroke-width="1" stroke-linecap="round">
+    <path d="M18.5 43.2c3.3-.8 6.4-.5 9.4.9"/><path d="M18.5 47.2c3.3-.8 6.4-.5 9.4.9"/><path d="M18.5 51.2c3.3-.8 6.4-.5 9.4.9"/>
+    <path d="M45.5 43.2c-3.3-.8-6.4-.5-9.4.9"/><path d="M45.5 47.2c-3.3-.8-6.4-.5-9.4.9"/><path d="M45.5 51.2c-3.3-.8-6.4-.5-9.4.9"/>
+  </g>
+  <path d="M38.5 39.4v7.8l1.7-1.3 1.7 1.3v-8.6" fill="#E9A21B"/>
+  </g>
+  <path d="M20 192l12-11h176l12 11-12 11H32z" fill="#8A5A0B"/>
+  <rect x="30" y="178" width="180" height="28" rx="3" fill="#0B2545"/>
+  <path d="M30 179.6h180M30 204.4h180" stroke="url(#c-gold)" stroke-width="1.3"/>
+  <text x="120" y="196" text-anchor="middle" font-family="Poppins, Montserrat, 'Segoe UI', Arial, sans-serif" font-weight="600" font-size="8.6" letter-spacing="1.1" fill="#FDE68A">LEARN TODAY · LEAD TOMORROW</text>
+</svg>

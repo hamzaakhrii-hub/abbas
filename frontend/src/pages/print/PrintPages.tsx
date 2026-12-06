@@ -93,7 +93,7 @@ export function CertificatePrint({ id }: { id: number }) {
       <section className="cert">
         <div className="cert-border">
           <header className="cert-head">
-            <img src="/images/logo.svg" alt="" />
+            <img src="/images/logo-crest.svg" alt="Abbas Public School crest" className="cert-crest" />
             <h1>Abbas Public School</h1>
             <p>Learn Today, Lead Tomorrow</p>
             <p className="cert-contact">{[c.school.address?.startsWith('[') ? '' : c.school.address, c.school.phone, c.school.email].filter(Boolean).join(' · ')}</p>
