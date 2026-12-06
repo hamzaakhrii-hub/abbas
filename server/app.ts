@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { DB } from './db.ts';
-import type { Config } from './config.ts';
+import { mediaDirOf, type Config } from './config.ts';
 import { HttpError, RawResponse, Router, parseCookies, readBody, sendJson, type Ctx } from './lib/http.ts';
 import { COOKIE, loadSession, safeEqual } from './lib/auth.ts';
 import { RateLimiter, checkSameOrigin, securityHeaders } from './lib/security.ts';
@@ -96,8 +96,10 @@ export function createApp(db: DB, cfg: Config) {
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
     let rel: string;
     try { rel = decodeURIComponent(url.pathname); } catch { res.writeHead(400); return res.end(); }
-    const file = path.normalize(path.join(cfg.publicDir, rel));
-    const inside = file.startsWith(cfg.publicDir + path.sep);
+    const media = rel.startsWith('/media/');
+    const base = media ? mediaDirOf(cfg) : cfg.publicDir;
+    const file = path.normalize(path.join(base, media ? rel.slice('/media'.length) : rel));
+    const inside = file.startsWith(base + path.sep);
     const target = inside && fs.existsSync(file) && fs.statSync(file).isFile() ? file : null;
     if (!target && path.extname(rel)) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('Not found'); }
     const send = target ?? path.join(cfg.publicDir, 'index.html'); // SPA fallback for client-side routes

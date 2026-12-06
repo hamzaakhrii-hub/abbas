@@ -12,6 +12,7 @@ import { lastRuns, runAllJobs, runJob, JOBS } from '../services/automation.ts';
 import { attendanceSettings } from '../services/attendance.ts';
 import { challanData, challanIdsFor, challanSettings, createFee, validateItems } from '../services/challan.ts';
 import { publicStats, schoolInfo } from './public.ts';
+import { mediaDirOf } from '../config.ts';
 import { ANNOUNCEMENT_CATEGORIES, AUDIENCES, GALLERY_CATEGORIES, PAYMENT_METHODS, type GradeRule } from '../../shared/school.ts';
 import { EMAIL_RE, PHONE_RE, TIME_RE, isValidDate, str } from '../../shared/validation.ts';
 
@@ -570,7 +571,7 @@ export function adminRoutes() {
     const category = str(ctx.body?.category);
     if (title.length < 2 || title.length > 80) throw bad('Add a title.', { title: 'Required.' });
     if (!(GALLERY_CATEGORIES as readonly string[]).includes(category)) throw bad('Choose a category.', { category: 'Required.' });
-    const dir = path.join(ctx.cfg.publicDir, 'media');
+    const dir = mediaDirOf(ctx.cfg);
     const f = saveUpload(dir, ctx.body?.file, { allowed: ['image/png', 'image/jpeg', 'image/webp'], maxBytes: 4 * 1024 * 1024 });
     if (!f) throw bad('Choose an image.', { file: 'Required.' });
     fs.chmodSync(path.join(dir, f.storedName), 0o644);
@@ -582,7 +583,7 @@ export function adminRoutes() {
     const g = get<any>(ctx.db, 'SELECT * FROM gallery_items WHERE id = ?', int(ctx.params.id));
     if (!g) throw notFound();
     run(ctx.db, 'DELETE FROM gallery_items WHERE id = ?', g.id);
-    if (g.image_url.startsWith('/media/')) fs.rmSync(path.join(ctx.cfg.publicDir, 'media', path.basename(g.image_url)), { force: true });
+    if (g.image_url.startsWith('/media/')) fs.rmSync(path.join(mediaDirOf(ctx.cfg), path.basename(g.image_url)), { force: true });
     audit(ctx, 'delete', 'gallery_item', g.id);
     return { ok: true };
   });

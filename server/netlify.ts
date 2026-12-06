@@ -11,7 +11,7 @@ import http from 'node:http';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import type { AddressInfo } from 'node:net';
-import { getConfig, type Config } from './config.ts';
+import { getConfig, mediaDirOf, type Config } from './config.ts';
 import { get, migrate, openDb, type DB } from './db.ts';
 import { createApp } from './app.ts';
 import { seed, setupSchool } from './seed.ts';
@@ -49,13 +49,14 @@ export class NetlifyRuntime {
       databaseFile: path.join(this.root, 'abbas.sqlite'),
       uploadDir: path.join(this.root, 'uploads'),
       publicDir: path.join(this.root, 'public'),
+      mediaDir: path.join(this.root, 'public', 'media'),
       cookieSecure: process.env.COOKIE_SECURE ? process.env.COOKIE_SECURE === 'true' : this.siteUrl.startsWith('https://'),
       appOrigin: this.siteUrl || 'https://localhost',
       schedulerIntervalMinutes: 0,
     });
   }
 
-  private dirs() { return { uploads: this.cfg.uploadDir, media: path.join(this.cfg.publicDir, 'media') }; }
+  private dirs() { return { uploads: this.cfg.uploadDir, media: mediaDirOf(this.cfg) }; }
 
   private async startServer() {
     if (this.server) return;

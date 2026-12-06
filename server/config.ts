@@ -28,15 +28,21 @@ export interface Config {
   mapsEmbedUrl: string;
   uploadDir: string;
   publicDir: string;
+  /** Where uploaded website photos (/media/…) are kept. Defaults to public/media. */
+  mediaDir?: string;
 }
 
 export function getConfig(overrides: Partial<Config> = {}): Config {
   const e = process.env;
+  // When DATABASE_FILE points at a persistent volume (e.g. /app/data on Railway), keep uploaded files there too,
+  // so documents and photos survive redeploys.
+  const dbFile = path.resolve(ROOT, e.DATABASE_FILE ?? './data/abbas.db');
+  const dataDir = e.DATABASE_FILE ? path.dirname(dbFile) : null;
   const cfg: Config = {
     port: Number(e.PORT ?? 3000),
     env: e.NODE_ENV ?? 'development',
     appOrigin: e.APP_ORIGIN ?? '',
-    databaseFile: path.resolve(ROOT, e.DATABASE_FILE ?? './data/abbas.db'),
+    databaseFile: dbFile,
     sessionTtlHours: Number(e.SESSION_TTL_HOURS ?? 12),
     cookieSecure: e.COOKIE_SECURE === 'true',
     loginMaxAttempts: Number(e.LOGIN_MAX_ATTEMPTS ?? 5),
@@ -44,8 +50,12 @@ export function getConfig(overrides: Partial<Config> = {}): Config {
     schedulerIntervalMinutes: Number(e.SCHEDULER_INTERVAL_MINUTES ?? 60),
     seedDemoData: (e.SEED_DEMO_DATA ?? 'true') === 'true',
     mapsEmbedUrl: e.GOOGLE_MAPS_EMBED_URL ?? '',
-    uploadDir: path.join(ROOT, 'uploads'),
+    uploadDir: e.UPLOAD_DIR ? path.resolve(ROOT, e.UPLOAD_DIR) : dataDir ? path.join(dataDir, 'uploads') : path.join(ROOT, 'uploads'),
     publicDir: path.join(ROOT, 'public'),
+    mediaDir: e.MEDIA_DIR ? path.resolve(ROOT, e.MEDIA_DIR) : dataDir ? path.join(dataDir, 'media') : undefined,
   };
   return { ...cfg, ...overrides };
 }
+
+/** Folder for website photos uploaded in Admin → Gallery (served at /media/…). */
+export const mediaDirOf = (cfg: Pick<Config, 'mediaDir' | 'publicDir'>) => cfg.mediaDir ?? path.join(cfg.publicDir, 'media');
