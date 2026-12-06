@@ -15,4 +15,4 @@ export default async (req: Request, context: { ip?: string }) => {
   }
 };
 
-export const config = { path: ['/api/*', '/media/*'] };
+export const config = { path: ['/api/*', '/media/*', '/robots.txt', '/sitemap.xml'] };

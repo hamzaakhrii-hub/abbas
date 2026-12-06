@@ -17,7 +17,7 @@ import { portalRoutes } from './routes/portal.ts';
 
 const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const CSRF_EXEMPT = new Set(['/api/auth/login']);
-const UPLOAD_PATHS = [/^\/api\/public\/admissions$/, /^\/api\/staff\/materials$/, /^\/api\/admin\/gallery$/, /^\/api\/admin\/students\/import$/, /^\/api\/admin\/students\/\d+\/photo$/, /^\/api\/student\/assignments\/\d+\/submit$/];
+const UPLOAD_PATHS = [/^\/api\/public\/admissions$/, /^\/api\/staff\/materials$/, /^\/api\/admin\/gallery$/, /^\/api\/admin\/students\/import$/, /^\/api\/admin\/students\/\d+\/photo$/, /^\/api\/student\/assignments\/\d+\/submit$/, /^\/api\/admin\/backups\/restore-(db|files)$/];
 
 const STATIC_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',

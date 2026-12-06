@@ -56,7 +56,7 @@ function writeHtml(css) {
   const js = fs.readFileSync(path.join(out, 'app.js'));
   const v = crypto.createHash('sha256').update(js).update(css).digest('hex').slice(0, 10);
   const tpl = fs.readFileSync(path.join(root, 'frontend', 'index.html'), 'utf8');
-  fs.writeFileSync(path.join(root, 'public', 'index.html'), tpl.replaceAll('%VERSION%', v));
+  fs.writeFileSync(path.join(root, 'public', 'index.html'), tpl.replaceAll('%VERSION%', v).replaceAll('%ORIGIN%', process.env.URL ? process.env.URL.replace(/\/$/, '') : '%ORIGIN%'));
 }
 
 async function buildAll() {

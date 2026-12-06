@@ -13,7 +13,7 @@ import { attendanceSettings } from '../services/attendance.ts';
 import { challanData, challanIdsFor, challanSettings, createFee, validateItems } from '../services/challan.ts';
 import { publicStats, schoolInfo } from './public.ts';
 import { mediaDirOf } from '../config.ts';
-import { backupName, emailBackup, getBackupDir, listBackups, snapshot } from '../services/backup.ts';
+import { backupName, emailBackup, fullBackup, getBackupDir, listBackups, restoreDatabase, restoreFiles, snapshot } from '../services/backup.ts';
 import { mailEnabled, mailProvider, sendMail } from '../lib/mailer.ts';
 import { ANNOUNCEMENT_CATEGORIES, AUDIENCES, GALLERY_CATEGORIES, PAYMENT_METHODS, type GradeRule } from '../../shared/school.ts';
 import { EMAIL_RE, PHONE_RE, TIME_RE, isValidDate, str } from '../../shared/validation.ts';
@@ -297,6 +297,26 @@ export function adminRoutes() {
     const buf = snapshot(ctx.db);
     audit(ctx, 'download_backup', 'system', null);
     return new RawResponse(buf, { 'Content-Type': 'application/gzip', 'Content-Disposition': `attachment; filename="${backupName(today(ctx.db))}"` });
+  });
+  const fileDirs = (ctx: Ctx) => ({ uploads: ctx.cfg.uploadDir, media: mediaDirOf(ctx.cfg) });
+  r.get('/backups/full', admin, (ctx) => {
+    const buf = fullBackup(ctx.db, fileDirs(ctx));
+    audit(ctx, 'download_full_backup', 'system', null, { bytes: buf.length });
+    return new RawResponse(buf, { 'Content-Type': 'application/gzip', 'Content-Disposition': `attachment; filename="abbas-school-full-backup-${today(ctx.db)}.tar.gz"` });
+  });
+  r.post('/backups/restore-db', admin, (ctx) => {
+    if (str(ctx.body?.confirm) !== 'RESTORE') throw bad('Type RESTORE to confirm.');
+    const data = String(ctx.body?.data ?? '').replace(/^data:[^;]+;base64,/, '');
+    if (!data) throw bad('Choose a backup file.');
+    let out;
+    try { out = restoreDatabase(ctx.db, Buffer.from(data, 'base64')); }
+    catch (e: any) { throw bad(e?.message ?? 'The backup could not be restored.'); }
+    run(ctx.db, 'INSERT INTO activity_logs(user_id, action, entity, details, ip) VALUES (NULL, ?, ?, ?, ?)', 'restore_backup', 'system', `${out.rows} rows restored by ${ctx.user!.username}`, ctx.ip);
+    return out;
+  });
+  r.post('/backups/restore-files', admin, (ctx) => {
+    const files = Array.isArray(ctx.body?.files) ? ctx.body.files : [];
+    return { written: restoreFiles(files, fileDirs(ctx)) };
   });
   r.get('/backups/:name', admin, (ctx) => {
     const name = path.basename(ctx.params.name);

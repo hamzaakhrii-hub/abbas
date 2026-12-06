@@ -695,3 +695,33 @@ describe('bulk import and receipts', () => {
     assert.equal((await (await as(s.base, uname)).get(`/api/receipts/${pay.data.payment_id}`)).status, 403);
   });
 });
+
+describe('full backup and restore (moving to a new host)', () => {
+  test('full backup holds the database and photos; restore brings data and files back', async () => {
+    const admin = await as(s.base, 'admin');
+    const zlib = await import('node:zlib');
+    const { readTar } = await import('../server/lib/tar.ts');
+    const sid = demoStudentId();
+    const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    await admin.post(`/api/admin/students/${sid}/photo`, { file: { name: 'p.png', data: png } });
+    const res = await fetch(s.base + '/api/admin/backups/full', { headers: { cookie: admin.cookie } });
+    assert.equal(res.status, 200);
+    const entries = readTar(zlib.gunzipSync(Buffer.from(await res.arrayBuffer())));
+    const names = entries.map((e) => e.name);
+    assert.ok(names.includes('database.sqlite'));
+    assert.ok(names.some((n) => n.startsWith('uploads/photos/')), 'photos included');
+    const before = get<{ full_name: string }>(s.db, 'SELECT u.full_name FROM users u JOIN student_profiles sp ON sp.user_id = u.id WHERE sp.id = ?', sid)!.full_name;
+    s.db.prepare('UPDATE users SET full_name = ? WHERE id = (SELECT user_id FROM student_profiles WHERE id = ?)').run('Changed By Mistake', sid);
+    const dbFile = entries.find((e) => e.name === 'database.sqlite')!.data;
+    assert.equal((await admin.post('/api/admin/backups/restore-db', { data: zlib.gzipSync(dbFile).toString('base64'), confirm: 'nope' })).status, 400);
+    assert.equal((await admin.post('/api/admin/backups/restore-db', { data: Buffer.from('hello').toString('base64'), confirm: 'RESTORE' })).status, 400, 'rejects non-backups');
+    const r = await admin.post('/api/admin/backups/restore-db', { data: zlib.gzipSync(dbFile).toString('base64'), confirm: 'RESTORE' });
+    assert.equal(r.status, 200, JSON.stringify(r.data));
+    assert.ok(r.data.rows > 100);
+    assert.equal(get<{ full_name: string }>(s.db, 'SELECT u.full_name FROM users u JOIN student_profiles sp ON sp.user_id = u.id WHERE sp.id = ?', sid)!.full_name, before);
+    const photo = entries.find((e) => e.name.startsWith('uploads/photos/'))!;
+    const w = await admin.post('/api/admin/backups/restore-files', { files: [{ path: photo.name, data: photo.data.toString('base64') }, { path: '../../etc/passwd', data: 'eA==' }, { path: 'uploads/../x', data: 'eA==' }] });
+    assert.equal(w.data.written, 1, 'only safe paths are written');
+    assert.equal((await (await as(s.base, 'student')).post('/api/admin/backups/restore-db', { data: 'eA==', confirm: 'RESTORE' })).status, 403);
+  });
+});

@@ -28,6 +28,13 @@ export interface BlobStore {
 const DB_KEY = 'db/abbas.sqlite';
 const FILE_PREFIX = 'files/';
 
+/** Files under a folder (one level of sub-folders, e.g. uploads/photos/x.jpg), as relative paths. */
+function listFiles(dir: string): string[] {
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => d.isFile() ? [d.name]
+    : d.isDirectory() && !d.name.startsWith('.') ? fs.readdirSync(path.join(dir, d.name), { withFileTypes: true }).filter((f) => f.isFile()).map((f) => `${d.name}/${f.name}`) : []);
+}
+
 export class NetlifyRuntime {
   store: BlobStore;
   root: string;
@@ -106,9 +113,12 @@ export class NetlifyRuntime {
     const { blobs } = await this.store.list({ prefix: FILE_PREFIX });
     const d = this.dirs();
     for (const b of blobs) {
-      const [, kind, name] = b.key.split('/');
+      const [, kind, ...rest] = b.key.split('/');
       const dir = kind === 'media' ? d.media : d.uploads;
-      const target = path.join(dir, path.basename(name));
+      const safe = rest.filter((x) => x && x !== '..' && !x.startsWith('.')).slice(-2);
+      if (!safe.length) continue;
+      const target = path.join(dir, ...safe);
+      fs.mkdirSync(path.dirname(target), { recursive: true });
       this.known.add(b.key);
       if (fs.existsSync(target)) continue;
       const data = await this.store.get(b.key, { type: 'arrayBuffer' });
@@ -120,7 +130,7 @@ export class NetlifyRuntime {
   async persist(opts: { onlyIfNew?: boolean } = {}): Promise<boolean> {
     const d = this.dirs();
     for (const [kind, dir] of [['uploads', d.uploads], ['media', d.media]] as const) {
-      for (const name of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
+      for (const name of listFiles(dir)) {
         const key = `${FILE_PREFIX}${kind}/${name}`;
         if (this.known.has(key)) continue;
         const buf = fs.readFileSync(path.join(dir, name));

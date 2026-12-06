@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { LuActivity, LuCalendarDays, LuDownload, LuFileSpreadsheet, LuImage, LuMail, LuMailOpen, LuPlay, LuPlus, LuSave, LuSearch, LuTrash2, LuUpload, LuZap, LuUsers, LuWallet, LuAward, LuUserPlus, LuCircleCheck, LuCircleX, LuDatabaseBackup, LuHardDriveDownload, LuMailPlus, LuSend } from 'react-icons/lu';
+import { useEffect, useRef, useState } from 'react';
+import { LuActivity, LuCalendarDays, LuDownload, LuFileSpreadsheet, LuImage, LuMail, LuMailOpen, LuPlay, LuPlus, LuSave, LuSearch, LuTrash2, LuUpload, LuZap, LuUsers, LuWallet, LuAward, LuUserPlus, LuCircleCheck, LuCircleX, LuDatabaseBackup, LuHardDriveDownload, LuMailPlus, LuSend, LuPackage, LuArchiveRestore } from 'react-icons/lu';
 import { useApi, useForm } from '../../../lib/hooks';
 import { del, download, fileToUpload, post, put } from '../../../lib/api';
 import { navigate } from '../../../lib/router';
@@ -299,6 +299,76 @@ export function SettingsPage() {
 export { LuCircleCheck, LuCircleX, Textarea };
 
 // ======================= Backup & Email =======================
+const blobToB64 = (b: Blob) => new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] ?? ''); r.onerror = () => rej(new Error('Could not read the file.')); r.readAsDataURL(b); });
+const gunzip = async (b: Blob) => new Uint8Array(await new Response(b.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+const gzip = async (u: Uint8Array) => new Response(new Blob([u as BlobPart]).stream().pipeThrough(new CompressionStream('gzip'))).blob();
+function untar(u: Uint8Array) {
+  const out: { name: string; data: Uint8Array }[] = [];
+  const dec = new TextDecoder();
+  const str = (a: number, b: number) => dec.decode(u.subarray(a, b)).replace(/\0[\s\S]*$/, '');
+  for (let p = 0; p + 512 <= u.length;) {
+    if (u.subarray(p, p + 512).every((x) => x === 0)) break;
+    const name = str(p, p + 100), prefix = str(p + 345, p + 500), size = parseInt(str(p + 124, p + 136).trim() || '0', 8), type = str(p + 156, p + 157);
+    p += 512;
+    if (!type || type === '0') out.push({ name: prefix ? `${prefix}/${name}` : name, data: u.subarray(p, p + size) });
+    p += Math.ceil(size / 512) * 512;
+  }
+  return out;
+}
+
+/** Restore everything from a backup file (moves the school to a new host, or undoes a disaster). */
+function RestoreCard() {
+  const input = useRef<HTMLInputElement>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState('');
+  const toast = useToast();
+  const run = async () => {
+    if (!file) return;
+    try {
+      let dbB64: string;
+      let files: { name: string; data: Uint8Array }[] = [];
+      if (/\.(tar\.gz|tgz)$/i.test(file.name)) {
+        setBusy('Opening the backup…');
+        const entries = untar(await gunzip(file));
+        const dbe = entries.find((e) => e.name === 'database.sqlite');
+        if (!dbe) throw new Error('This file has no school database inside.');
+        dbB64 = await blobToB64(await gzip(dbe.data));
+        files = entries.filter((e) => /^(uploads|media)\//.test(e.name));
+      } else dbB64 = await blobToB64(file);
+      setBusy('Restoring school data…');
+      const r: any = await post('/api/admin/backups/restore-db', { data: dbB64, confirm: typed });
+      let written = 0;
+      for (let i = 0; i < files.length;) {
+        const batch: { path: string; data: string }[] = [];
+        let size = 0;
+        while (i < files.length && (batch.length === 0 || size + files[i].data.length < 2_500_000)) {
+          batch.push({ path: files[i].name, data: await blobToB64(new Blob([files[i].data as BlobPart])) });
+          size += files[i].data.length; i++;
+        }
+        setBusy(`Restoring photos & documents… ${i} of ${files.length}`);
+        written += (await post<any>('/api/admin/backups/restore-files', { files: batch })).written;
+      }
+      toast(`Backup restored · ${r.rows} records${files.length ? ` · ${written} files` : ''}. Please sign in again.`);
+      setTimeout(() => { window.location.href = '/login'; }, 1800);
+    } catch (e: any) { toast(e.message, 'error'); setBusy(''); }
+  };
+  return (
+    <Card title="Restore from a backup" icon={LuArchiveRestore} className="lg:col-span-2">
+      <p className="text-sm text-slate-600">Use this when moving the website to a new host (for example from Railway to Netlify), or to undo a disaster. <strong>Everything currently on this website is replaced</strong> by the data in the backup.</p>
+      <div className="mt-4 flex flex-wrap items-end gap-3">
+        <input ref={input} type="file" accept=".gz,.tgz,.db" className="hidden" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setTyped(''); }} />
+        <Button variant="outline" icon={LuUpload} onClick={() => input.current?.click()}>{file ? file.name : 'Choose backup file'}</Button>
+        {file && <>
+          <Input label="Type RESTORE to confirm" value={typed} onChange={(e) => setTyped(e.target.value.toUpperCase())} className="w-56" />
+          <Button variant="danger" icon={LuArchiveRestore} disabled={typed !== 'RESTORE' || !!busy} loading={!!busy} onClick={run}>{busy || 'Restore now'}</Button>
+        </>}
+      </div>
+      <p className="mt-3 text-xs text-slate-500">Full backups (.tar.gz) bring back photos and documents too. Daily copies (.db.gz) bring back the data only.</p>
+    </Card>
+  );
+}
+
 const kb = (n: number) => (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
 export function BackupPage() {
@@ -316,6 +386,7 @@ export function BackupPage() {
             <p className="text-sm text-slate-600">A copy of everything — students, fees, results, attendance — is saved automatically every day. The newest 14 copies are kept.</p>
             <div className="mt-4 flex flex-wrap gap-2">
               <Button icon={LuHardDriveDownload} loading={busy === 'dl'} onClick={() => run('dl', () => download('/api/admin/backups/download', 'school-backup.db.gz'), 'Backup downloaded')}>Download backup now</Button>
+              <Button variant="outline" icon={LuPackage} loading={busy === 'full'} onClick={() => run('full', () => download('/api/admin/backups/full', 'abbas-school-full-backup.tar.gz'), 'Full backup downloaded')}>Full backup (with photos)</Button>
               <Button variant="outline" icon={LuMailPlus} disabled={!email?.enabled} loading={busy === 'em'} onClick={() => run('em', () => post('/api/admin/backups/email'), `Backup emailed to ${email?.to}`)}>Email backup to school</Button>
             </div>
             {data?.last_email && <p className="mt-3 text-xs text-slate-500">Last emailed backup: {fmtDate(data.last_email.date)} — {data.last_email.ok ? 'sent' : `failed (${data.last_email.error})`}</p>}
@@ -358,6 +429,7 @@ export function BackupPage() {
               </>
             )}
           </Card>
+          <RestoreCard />
         </div>
       )}
     </>
