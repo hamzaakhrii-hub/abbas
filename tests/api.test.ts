@@ -532,3 +532,96 @@ describe('email, password reset, backup and SEO', () => {
     assert.match(map, /<loc>.*\/admissions<\/loc>/);
   });
 });
+
+describe('leave, staff attendance, complaints, certificates', () => {
+  test('parent applies for leave; class teacher approves; days are marked as leave', async () => {
+    const parent = new Client(s.base);
+    assert.equal((await parent.login('parent', 'NewPass123')).status, 200);
+    const kids = await parent.get('/api/parent/children');
+    const kid = kids.data[0].id;
+    const t = today(s.db);
+    const from = t;
+    const to = new Date(Date.parse(t) + 2 * 86400000).toISOString().slice(0, 10);
+    assert.equal((await parent.post('/api/leave', { student_id: kid, from_date: from, to_date: to, reason: 'x' })).status, 400, 'reason required');
+    assert.equal((await parent.post('/api/leave', { student_id: otherStudentId(), from_date: from, reason: 'Family wedding in Lahore' })).status, 403);
+    const ap = await parent.post('/api/leave', { student_id: kid, from_date: from, to_date: to, reason: 'Family wedding in Lahore' });
+    assert.equal(ap.status, 200);
+    assert.equal((await parent.post('/api/leave', { student_id: kid, from_date: from, reason: 'Again same dates' })).status, 400, 'no overlapping requests');
+    const admin = await as(s.base, 'admin');
+    assert.equal((await admin.post(`/api/leave/${ap.data.id}/decision`, { status: 'rejected' })).status, 400, 'reject needs a note');
+    const ok = await admin.post(`/api/leave/${ap.data.id}/decision`, { status: 'approved' });
+    assert.equal(ok.status, 200);
+    assert.ok(ok.data.days_marked >= 2);
+    assert.equal(get<{ status: string }>(s.db, 'SELECT status FROM attendance_records WHERE student_id = ? AND date = ?', kid, to)?.status ?? 'leave', 'leave');
+    const mine = await parent.get('/api/leave');
+    assert.equal(mine.data.find((x: any) => x.id === ap.data.id).status, 'approved');
+    assert.equal((await (await as(s.base, 'student')).post(`/api/leave/${ap.data.id}/decision`, { status: 'approved' })).status, 403);
+  });
+
+  test('admin marks staff attendance and teachers see their own', async () => {
+    const admin = await as(s.base, 'admin');
+    const day = await admin.get('/api/admin/staff-attendance');
+    assert.ok(day.data.teachers.length > 0);
+    const records = day.data.teachers.map((t: any, i: number) => ({ teacher_id: t.id, status: i === 0 ? 'late' : 'present' }));
+    assert.equal((await admin.post('/api/admin/staff-attendance', { date: day.data.date, records })).data.saved, records.length);
+    const sum = await admin.get('/api/admin/staff-attendance/summary');
+    assert.ok(sum.data.rows.some((r: any) => r.present >= 1));
+    const uname = get<{ username: string }>(s.db, `SELECT username FROM users WHERE role = 'teacher' AND username NOT IN ('teacher','usman.raza') AND is_active = 1 LIMIT 1`)!.username;
+    const teacher = await as(s.base, uname);
+    assert.equal((await teacher.get('/api/teacher/my-attendance')).status, 200);
+    assert.equal((await teacher.get('/api/admin/staff-attendance')).status, 403);
+  });
+
+  test('complaints reach the admin and get a reply', async () => {
+    const student = await as(s.base, 'student');
+    assert.equal((await student.post('/api/tickets', { subject: 'Hi', message: 'short' })).status, 400);
+    const t = await student.post('/api/tickets', { category: 'suggestion', subject: 'More library time', message: 'Please open the library during the lunch break as well.' });
+    assert.equal(t.status, 200);
+    const admin = await as(s.base, 'admin');
+    assert.ok((await admin.get('/api/tickets')).data.some((x: any) => x.id === t.data.id));
+    assert.equal((await admin.post(`/api/tickets/${t.data.id}/reply`, { reply: 'Good idea — starting next week.', status: 'resolved' })).status, 200);
+    const mine = await student.get('/api/tickets');
+    assert.equal(mine.data[0].reply, 'Good idea — starting next week.');
+    const parent = new Client(s.base); await parent.login('parent', 'NewPass123');
+    assert.equal((await parent.get('/api/tickets')).data.some((x: any) => x.id === t.data.id), false, 'private to the sender');
+  });
+
+  test('ID cards and certificates', async () => {
+    const admin = await as(s.base, 'admin');
+    const c5 = get<{ id: number }>(s.db, 'SELECT id FROM classes WHERE grade = 5')!.id;
+    const cards = await admin.get(`/api/admin/id-cards?class_id=${c5}`);
+    assert.ok(cards.data.students.length > 0);
+    assert.ok(cards.data.students.every((x: any) => x.class_name === 'Class 5'));
+    const sid = cards.data.students[0].id;
+    const cert = await admin.post('/api/admin/certificates', { student_id: sid, type: 'character', details: { conduct: 'Excellent' } });
+    assert.match(cert.data.serial_no, /^APS\/CC\/\d{4}\/0001$/);
+    const view = await admin.get(`/api/admin/certificates/${cert.data.id}`);
+    assert.equal(view.data.details.conduct, 'Excellent');
+    assert.equal((await (await as(s.base, 'student')).get(`/api/admin/certificates/${cert.data.id}`)).status, 403);
+  });
+});
+
+describe('new session and promotion', () => {
+  test('promotes every class, keeps back chosen students and passes out Class 10', async () => {
+    const admin = await as(s.base, 'admin');
+    const pre = await admin.get('/api/admin/promotion/preview');
+    assert.equal(pre.status, 200);
+    const c10 = get<{ id: number }>(s.db, 'SELECT id FROM classes WHERE grade = 10')!.id;
+    const c4 = get<{ id: number }>(s.db, 'SELECT id FROM classes WHERE grade = 4')!.id;
+    const in10 = pre.data.students.filter((x: any) => x.class_id === c10).length;
+    const keep = pre.data.students.find((x: any) => x.class_id === c4);
+    const total = pre.data.students.length;
+    assert.equal((await admin.post('/api/admin/promotion', { ...pre.data.next, confirm: 'nope' })).status, 400);
+    const res = await admin.post('/api/admin/promotion', { ...pre.data.next, keep_back: [keep.id], confirm: 'PROMOTE' });
+    assert.equal(res.status, 200, JSON.stringify(res.data));
+    assert.equal(res.data.passed_out, in10);
+    assert.equal(res.data.kept_back, 1);
+    assert.equal(res.data.promoted + res.data.kept_back + res.data.passed_out, total);
+    const cur = currentSession(s.db);
+    assert.equal(cur.name, pre.data.next.name);
+    assert.equal(get<{ class_id: number }>(s.db, 'SELECT class_id FROM student_profiles WHERE id = ?', keep.id)!.class_id, c4);
+    const dup = all<any>(s.db, 'SELECT class_id, roll_no, COUNT(*) n FROM student_profiles WHERE session_id = ? GROUP BY class_id, roll_no HAVING n > 1', cur.id);
+    assert.equal(dup.length, 0, 'roll numbers stay unique');
+    assert.ok(get<{ c: number }>(s.db, 'SELECT COUNT(*) c FROM teacher_assignments WHERE session_id = ?', cur.id)!.c > 0, 'teacher setup copied');
+  });
+});

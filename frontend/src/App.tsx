@@ -5,6 +5,7 @@ import { ToastProvider, Loader, TopProgress } from './components/ui';
 import { PublicLayout, SiteProvider } from './pages/public/PublicLayout';
 import { AboutPage, AcademicsPage, ClassDetailPage, ClassesPage, ContactPage, GalleryPage, HomePage, NoticesPage, NotFoundPage, PrivacyPage } from './pages/public/pages';
 import { AdmissionsPage } from './pages/public/Admissions';
+import { IdCardsPrint, CertificatePrint } from './pages/print/PrintPages';
 import { ForgotPasswordPage, LoginPage, ResetPasswordPage } from './pages/public/Login';
 import { DashboardApp } from './pages/dashboard/DashboardApp';
 import { ChallanPage } from './pages/challan/ChallanPage';
@@ -44,6 +45,13 @@ function Routes() {
   if (path === '/login') return <LoginPage />;
   if (path === '/forgot-password') return <ForgotPasswordPage />;
   if (path === '/reset-password') return <ResetPasswordPage />;
+  if (path.startsWith('/print/')) {
+    if (loading) return <Loader full label="Preparing…" />;
+    if (!user || user.role !== 'admin') { navigate(user ? homeFor(user.role) : `/login?next=${encodeURIComponent(path)}`, { replace: true }); return null; }
+    if (path === '/print/id-cards') return <IdCardsPrint />;
+    const m = path.match(/^\/print\/certificate\/(\d+)$/);
+    if (m) return <CertificatePrint key={path} id={Number(m[1])} />;
+  }
   if (path.startsWith('/challan/')) {
     if (loading) return <Loader full label="Preparing challan…" />;
     if (!user) { navigate(`/login?next=${encodeURIComponent(path)}`, { replace: true }); return null; }

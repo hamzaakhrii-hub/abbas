@@ -1,0 +1,3 @@
+/* Loaded only on ID card / certificate print pages. */
+@page { size: A4 portrait; margin: 8mm; }
+@media print { html, body { background: #fff !important; } }

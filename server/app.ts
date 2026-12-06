@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { extrasRoutes } from './routes/extras.ts';
 import { setBackupDir } from './services/backup.ts';
 import path from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -43,7 +44,8 @@ export function createApp(db: DB, cfg: Config) {
     .use(commonRoutes())
     .use(staffRoutes())
     .use(adminRoutes())
-    .use(portalRoutes());
+    .use(portalRoutes())
+    .use(extrasRoutes());
 
   router.get('/api/health', () => ({ ok: true, time: new Date().toISOString() }));
 

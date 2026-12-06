@@ -53,7 +53,7 @@ function NotificationCenter({ role }: { role: string }) {
     setOpen(false);
     if (n.link) {
       // Links are stored role-agnostic for students/parents; route to the right portal.
-      const link = n.link.startsWith('/student/') && role === 'parent' ? n.link.replace('/student/', '/parent/') : n.link === '/notices' || n.link === '/calendar' ? `/${role}${n.link}` : n.link;
+      const link = n.link.startsWith('/student/') && role === 'parent' ? n.link.replace('/student/', '/parent/') : n.link === '/notices' || n.link === '/calendar' || n.link === '/leave' ? `/${role}${n.link}` : n.link;
       navigate(link.startsWith(`/${role}`) ? link : `/${role}`);
     }
   };
