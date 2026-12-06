@@ -49,16 +49,16 @@ export function Hero() {
             Abbas Public School is a neighbourhood school for boys and girls from Class 1 to Class 10. Small classes, patient teachers and a door that is always open for parents.
           </p>
           <div className="mt-9 flex flex-wrap items-center gap-3">
-            <Link to="/admissions" className="group inline-flex h-12 items-center gap-2 rounded-full bg-navy px-6 font-semibold text-white transition hover:bg-brand-dark">
+            <Link to="/admissions" className="btn-shine lift group inline-flex h-12 items-center gap-2 rounded-full bg-navy px-6 font-semibold text-white transition hover:bg-brand-dark">
               Apply for admission <LuArrowRight className="transition group-hover:translate-x-1" />
             </Link>
-            <Link to="/about" className="inline-flex h-12 items-center gap-2 rounded-full px-5 font-semibold text-navy underline decoration-sky decoration-2 underline-offset-[6px] transition hover:text-brand">
+            <Link to="/about" className="group inline-flex h-12 items-center gap-2 rounded-full px-5 font-semibold text-navy underline decoration-sky decoration-2 underline-offset-[6px] transition-all hover:text-brand hover:decoration-4 hover:underline-offset-[8px]">
               Take a look around
             </Link>
           </div>
           <div className="mt-10 flex flex-wrap items-center gap-x-8 gap-y-4 border-t border-slate-200 pt-6 text-sm">
-            <a href={`tel:${phone.replace(/[^0-9+]/g, '')}`} className="flex items-center gap-3 text-slate-600 hover:text-brand">
-              <span className="flex size-10 items-center justify-center rounded-full bg-white text-brand shadow-sm"><LuPhone /></span>
+            <a href={`tel:${phone.replace(/[^0-9+]/g, '')}`} className="group flex items-center gap-3 text-slate-600 hover:text-brand">
+              <span className="flex size-10 items-center justify-center rounded-full bg-white text-brand shadow-sm transition group-hover:scale-110 group-hover:bg-brand group-hover:text-white"><LuPhone className="group-hover:animate-[wiggle_0.6s_ease]" /></span>
               <span><span className="block text-xs text-slate-500">Call the school office</span><strong className="text-navy">{phone}</strong></span>
             </a>
             <span className="flex items-center gap-3 text-slate-600">
@@ -69,17 +69,17 @@ export function Hero() {
         </div>
 
         <div className="page-enter relative mx-auto w-full max-w-[560px] lg:mr-0" style={{ animationDelay: '120ms' }}>
-          <Photo eager src={own?.image_url ?? photo('classroom', 1400)} alt={own?.title ?? 'Students at their desks during a lesson'} className="aspect-[4/5] rounded-[2rem] shadow-2xl shadow-slate-900/15 sm:aspect-[5/6]" />
-          <figure className="polaroid absolute -top-6 -right-3 w-[38%] rotate-[4deg] sm:-right-8">
+          <Photo eager src={own?.image_url ?? photo('classroom', 1400)} alt={own?.title ?? 'Students at their desks during a lesson'} className="zoom-photo aspect-[4/5] rounded-[2rem] shadow-2xl shadow-slate-900/15 sm:aspect-[5/6]" />
+          <figure className="polaroid absolute -top-6 -right-3 w-[38%] rotate-[4deg] cursor-pointer sm:-right-8">
             <span className="tape" aria-hidden />
             <Photo src={photo('teaching', 600)} alt="A teacher helping a student" className="aspect-square rounded-[3px]" />
             <figcaption>extra help, every day</figcaption>
           </figure>
-          <figure className="polaroid absolute -bottom-8 -left-3 w-[40%] -rotate-[5deg] sm:-left-10">
+          <figure className="polaroid absolute -bottom-8 -left-3 w-[40%] -rotate-[5deg] cursor-pointer sm:-left-10">
             <Photo src={photo('writing', 600)} alt="Children writing in their notebooks" className="aspect-[4/3] rounded-[3px]" />
             <figcaption>handwriting practice</figcaption>
           </figure>
-          <div className="absolute right-4 -bottom-5 rotate-[-2deg] rounded-2xl bg-amber-200 px-4 py-3 text-sm text-amber-950 shadow-lg shadow-amber-900/10 sm:right-8">
+          <div className="sticky-note absolute right-4 -bottom-5 rotate-[-2deg] cursor-default rounded-2xl bg-amber-200 px-4 py-3 text-sm text-amber-950 shadow-lg shadow-amber-900/10 sm:right-8">
             <span className="block font-serif text-base italic">Learn Today,</span><strong className="font-display">Lead Tomorrow</strong>
           </div>
         </div>
@@ -103,7 +103,7 @@ export function StatsSection() {
       <div className="container-x">
         <dl className="grid grid-cols-2 divide-slate-200 lg:grid-flow-col lg:auto-cols-fr lg:divide-x">
           {items.map((it) => (
-            <div key={it.label} className="px-2 py-7 text-center lg:py-9">
+            <div key={it.label} className="stat-cell px-2 py-7 text-center lg:py-9">
               <dd className="font-display text-4xl font-bold text-navy lg:text-5xl">{it.value == null ? '…' : `${it.value.toLocaleString()}${it.suffix}`}</dd>
               <dt className="mt-1 font-serif text-[15px] text-slate-500 italic">{it.label}</dt>
             </div>
@@ -135,9 +135,10 @@ export function ClassCard({ grade, description, subjects }: { grade: number; des
   const st = STAGE[stage];
   return (
     <Reveal className="h-full">
-      <Link to={`/classes/${grade}`} className="group card card-hover flex h-full flex-col p-5">
+      <Link to={`/classes/${grade}`} className="group card card-hover relative flex h-full flex-col overflow-hidden p-5">
+        <span className="absolute inset-x-0 top-0 h-1 origin-left scale-x-0 bg-gradient-to-r from-sky to-brand transition-transform duration-500 group-hover:scale-x-100" />
         <div className="flex items-center justify-between">
-          <span className={cx('flex size-12 items-center justify-center rounded-xl text-2xl', st.tile)}><st.icon /></span>
+          <span className={cx('icon-pop flex size-12 items-center justify-center rounded-xl text-2xl', st.tile)}><st.icon /></span>
           <span className={cx('rounded-full px-2.5 py-0.5 text-xs font-semibold', st.chip)}>{stage}</span>
         </div>
         <h3 className="mt-4 font-display text-xl font-bold text-navy group-hover:text-brand">Class {grade}</h3>
@@ -182,8 +183,8 @@ export function WhyChooseUs() {
     <section className="bg-paper py-20 lg:py-28">
       <div className="container-x grid items-start gap-14 lg:grid-cols-[0.9fr_1.1fr] lg:gap-20">
         <Reveal className="relative lg:sticky lg:top-24">
-          <Photo src={photo('girlsClass', 1200)} alt="Girls listening during a lesson" className="aspect-[4/5] rounded-[2rem]" />
-          <blockquote className="relative -mt-20 ml-6 mr-2 rounded-2xl bg-white p-6 shadow-xl shadow-slate-900/10 sm:ml-12 sm:-mr-6">
+          <Photo src={photo('girlsClass', 1200)} alt="Girls listening during a lesson" className="zoom-photo aspect-[4/5] rounded-[2rem]" />
+          <blockquote className="lift relative -mt-20 ml-6 mr-2 rounded-2xl bg-white p-6 shadow-xl shadow-slate-900/10 sm:ml-12 sm:-mr-6">
             <p className="font-serif text-xl leading-snug text-navy italic">“We don’t want children who only pass exams. We want children who ask questions — and aren’t afraid to.”</p>
             <footer className="mt-3 text-sm text-slate-500">— The Principal, Abbas Public School</footer>
           </blockquote>
@@ -226,13 +227,14 @@ export function SchoolLife() {
             <p className="font-serif text-lg text-brand italic">A day at school</p>
             <h2 className="mt-2 max-w-xl font-display text-3xl leading-tight font-bold text-navy sm:text-[2.6rem]">Ordinary days, done well</h2>
           </div>
-          <Link to="/gallery" className="inline-flex items-center gap-1.5 font-semibold text-navy underline decoration-sky decoration-2 underline-offset-[6px] hover:text-brand">See the gallery <LuArrowRight /></Link>
+          <Link to="/gallery" className="group inline-flex items-center gap-1.5 font-semibold text-navy underline decoration-sky decoration-2 underline-offset-[6px] transition-all hover:text-brand hover:decoration-4">See the gallery <LuArrowRight className="transition group-hover:translate-x-1" /></Link>
         </Reveal>
         <div className="grid gap-4 md:grid-cols-3 md:grid-rows-2">
           {shots.map((s, i) => (
-            <Reveal key={s.key} delay={i * 70} className={cx('group relative overflow-hidden rounded-3xl', s.cls)}>
+            <Reveal key={s.key} delay={i * 70} className={cx('life-tile group relative overflow-hidden rounded-3xl', s.cls)}>
               <Photo src={photo(s.key, 1000)} alt={s.caption} className="absolute inset-0 transition duration-700 group-hover:scale-[1.04]" />
-              <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-navy/75 to-transparent px-5 pt-12 pb-4 font-serif text-lg text-white italic">{s.caption}</span>
+              <span className="absolute inset-0 bg-navy/0 transition duration-500 group-hover:bg-navy/10" />
+              <span className="life-cap absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-navy/80 to-transparent px-5 pt-14 pb-4 font-serif text-lg text-white italic">{s.caption}<LuArrowRight className="-translate-x-2 opacity-0 transition duration-300 group-hover:translate-x-0 group-hover:opacity-100" /></span>
             </Reveal>
           ))}
         </div>
@@ -248,9 +250,10 @@ export function NoticeCard({ n, delay = 0, onOpen }: { n: SiteData['notices'][nu
   const Icon = CATEGORY_ICON[n.category] ?? LuMegaphone;
   return (
     <Reveal delay={delay} className="h-full">
-      <button onClick={onOpen} className="group card card-hover flex h-full w-full flex-col p-5 text-left">
+      <button onClick={onOpen} className="group card card-hover relative flex h-full w-full flex-col overflow-hidden p-5 text-left">
+        <span className="absolute inset-x-0 top-0 h-1 origin-left scale-x-0 bg-gradient-to-r from-sky to-brand transition-transform duration-500 group-hover:scale-x-100" />
         <div className="flex items-center gap-2">
-          <span className="flex size-10 items-center justify-center rounded-xl bg-ice text-lg text-brand"><Icon /></span>
+          <span className="icon-pop flex size-10 items-center justify-center rounded-xl bg-ice text-lg text-brand"><Icon /></span>
           <Badge tone={n.is_important ? 'red' : 'sky'}>{CATEGORY_LABEL[n.category] ?? n.category}</Badge>
           {!!n.is_pinned && <LuPin className="ml-auto text-warning" aria-label="Pinned" />}
         </div>
@@ -374,8 +377,8 @@ export function AdmissionCTA() {
     <section className="py-16">
       <div className="container-x">
         <Reveal>
-          <div className="relative overflow-hidden rounded-[2rem] bg-navy text-white">
-            <Photo src={photo('classroom', 1600)} alt="" className="absolute inset-0 opacity-35" />
+          <div className="group relative overflow-hidden rounded-[2rem] bg-navy text-white">
+            <Photo src={photo('classroom', 1600)} alt="" className="absolute inset-0 opacity-35 transition-transform duration-[2s] group-hover:scale-105" />
             <div className="absolute inset-0 bg-gradient-to-r from-navy via-navy/85 to-navy/30" />
             <div className="relative grid gap-8 px-6 py-12 sm:px-12 lg:grid-cols-[1.4fr_1fr] lg:items-center lg:py-16">
               <div>
@@ -384,8 +387,8 @@ export function AdmissionCTA() {
                 <p className="mt-3 max-w-xl text-slate-300">Fill in the form online in ten minutes. You’ll get a reference number to check on your application any time — or simply visit us with your child.</p>
               </div>
               <div className="flex flex-wrap gap-3 lg:justify-end">
-                <Link to="/admissions" className="inline-flex h-12 items-center gap-2 rounded-full bg-white px-6 font-semibold text-navy hover:bg-ice"><LuSend /> Apply now</Link>
-                <Link to="/admissions#track" className="inline-flex h-12 items-center gap-2 rounded-full border border-white/40 px-6 font-semibold text-white hover:bg-white/10"><LuSearch /> Track application</Link>
+                <Link to="/admissions" className="btn-shine lift inline-flex h-12 items-center gap-2 rounded-full bg-white px-6 font-semibold text-navy hover:bg-ice"><LuSend /> Apply now</Link>
+                <Link to="/admissions#track" className="lift inline-flex h-12 items-center gap-2 rounded-full border border-white/40 px-6 font-semibold text-white transition hover:border-white hover:bg-white/10"><LuSearch /> Track application</Link>
               </div>
             </div>
           </div>

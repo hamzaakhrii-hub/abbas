@@ -101,9 +101,9 @@ function Navbar() {
           {NAV.map((n) => (
             <li key={n.to} className="relative" onMouseEnter={() => { if (n.dropdown) { clearTimeout(timer.current); setDd(true); } }} onMouseLeave={() => { if (n.dropdown) timer.current = window.setTimeout(() => setDd(false), 150); }}>
               <Link to={n.to} onFocus={() => n.dropdown && setDd(true)} aria-haspopup={n.dropdown ? 'true' : undefined} aria-expanded={n.dropdown ? dd : undefined}
-                className={cx('relative flex items-center gap-1 rounded-lg px-3 py-2 text-sm font-medium transition', active(n.to) ? 'text-brand' : 'text-slate-600 hover:text-brand')}>
+                className={cx('group relative flex items-center gap-1 rounded-lg px-3 py-2 text-sm font-medium transition', active(n.to) ? 'text-brand' : 'text-slate-600 hover:bg-sky-50/70 hover:text-brand')}>
                 {n.label}{n.dropdown && <LuChevronDown className={cx('transition', dd && 'rotate-180')} />}
-                <span className={cx('absolute inset-x-3 -bottom-0.5 h-0.5 origin-left rounded-full bg-brand hover:bg-brand-dark transition-transform duration-300', active(n.to) ? 'scale-x-100' : 'scale-x-0')} />
+                <span className={cx('absolute inset-x-3 -bottom-0.5 h-0.5 origin-left rounded-full bg-brand hover:bg-brand-dark transition-transform duration-300', active(n.to) ? 'scale-x-100' : 'scale-x-0 group-hover:scale-x-100')} />
               </Link>
               {n.dropdown && <ClassesDropdown open={dd} onClose={() => setDd(false)} />}
             </li>
@@ -145,14 +145,14 @@ function Footer({ site }: { site: SiteData | null }) {
           <h3 className="flex items-center gap-2 font-display text-sm font-semibold tracking-wide text-white uppercase"><LuInfo className="text-sky" /> Quick links</h3>
           <ul className="mt-4 space-y-2 text-sm">
             {[['About Us', '/about'], ['Academics', '/academics'], ['Admissions', '/admissions'], ['Track Application', '/admissions#track'], ['Notice Board', '/notices'], ['Gallery', '/gallery'], ['Portal Login', '/login']].map(([l, to]) => (
-              <li key={to}><Link to={to} className="inline-flex items-center gap-1.5 transition hover:text-sky"><LuChevronRight className="text-xs text-sky" />{l}</Link></li>
+              <li key={to}><Link to={to} className="inline-flex items-center gap-1.5 transition duration-300 hover:translate-x-1 hover:text-sky"><LuChevronRight className="text-xs text-sky" />{l}</Link></li>
             ))}
           </ul>
         </div>
         <div>
           <h3 className="flex items-center gap-2 font-display text-sm font-semibold tracking-wide text-white uppercase"><LuSchool className="text-sky" /> Classes</h3>
           <ul className="mt-4 grid grid-cols-2 gap-2 text-sm">
-            {Array.from({ length: 10 }, (_, i) => <li key={i}><Link to={`/classes/${i + 1}`} className="inline-flex items-center gap-1.5 transition hover:text-sky"><LuChevronRight className="text-xs text-sky" />Class {i + 1}</Link></li>)}
+            {Array.from({ length: 10 }, (_, i) => <li key={i}><Link to={`/classes/${i + 1}`} className="inline-flex items-center gap-1.5 transition duration-300 hover:translate-x-1 hover:text-sky"><LuChevronRight className="text-xs text-sky" />Class {i + 1}</Link></li>)}
           </ul>
         </div>
         <div>
