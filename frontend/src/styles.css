@@ -217,8 +217,11 @@
 .idcard dd.idcard-name { font-size: 3mm; color: #0369A1; }
 .idcard-foot { display: flex; justify-content: space-between; padding: 1.2mm 3mm; background: #F1F5F9; font-size: 1.9mm; color: #334155; border-top: 0.3mm solid #E2E8F0; }
 
+@media screen and (max-width: 760px) { .idcard-grid { grid-template-columns: 85.6mm; } }
+@media screen and (max-width: 360px) { .idcard-grid { zoom: 0.9; } }
+
 /* ============ Printable certificates ============ */
-.cert { background: #fff; padding: 8mm; margin: 0 auto; max-width: 194mm; font-family: "Inter", sans-serif; box-shadow: 0 10px 30px -18px rgb(15 23 42 / .4); }
+.cert { background: #fff; padding: 8mm; width: 100%; box-sizing: border-box; margin: 0 auto; max-width: 194mm; font-family: "Inter", sans-serif; box-shadow: 0 10px 30px -18px rgb(15 23 42 / .4); }
 .cert-border { border: 1.2mm double #0369A1; padding: 10mm 12mm; min-height: 250mm; display: flex; flex-direction: column; position: relative; }
 .cert-head { text-align: center; }
 .cert-head img { width: 20mm; margin: 0 auto 2mm; }
@@ -236,3 +239,12 @@
 .cert-sign span { display: block; border-top: 0.3mm solid #334155; margin-bottom: 1.5mm; }
 .cert-sign .cert-seal { width: 26mm; height: 26mm; border: 0.4mm dashed #94A3B8; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #94A3B8; font-size: 3mm; }
 @media print { .cert { box-shadow: none; padding: 0; } .idcard { box-shadow: none; } }
+
+@media screen and (max-width: 640px) {
+  .cert { padding: 3mm; }
+  .cert-border { padding: 6mm 5mm; min-height: 0; }
+  .cert-head h1 { font-size: 7mm; }
+  .cert-text { font-size: 3.8mm; line-height: 1.8; }
+  .cert-sign { padding-top: 10mm; }
+  .cert-sign > div { width: 30mm; }
+}

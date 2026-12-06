@@ -98,7 +98,7 @@ export function SiteHelpers({ phone }: { phone?: string }) {
       {/* Chat panel */}
       {open && (
         <section role="dialog" aria-label="Aapa, the school helper"
-          className="chat-pop fixed inset-0 z-[65] flex flex-col overflow-hidden bg-white sm:inset-auto sm:right-6 sm:bottom-28 sm:h-[min(620px,calc(100vh-9rem))] sm:w-[390px] sm:rounded-3xl sm:border sm:border-slate-200 sm:shadow-2xl sm:shadow-slate-900/25">
+          className="chat-pop fixed inset-0 z-[65] flex flex-col overflow-hidden bg-white sm:inset-auto sm:right-6 sm:bottom-28 sm:h-[min(620px,calc(100dvh-9rem))] sm:w-[390px] sm:rounded-3xl sm:border sm:border-slate-200 sm:shadow-2xl sm:shadow-slate-900/25">
           <header className="relative bg-gradient-to-br from-brand to-brand-dark px-5 pt-4 pb-3 text-white">
             <div className="flex items-center gap-3">
               <img src="/images/aapa.svg" alt="" className="size-11 rounded-full ring-2 ring-white/40" />
@@ -123,7 +123,7 @@ export function SiteHelpers({ phone }: { phone?: string }) {
             {busy && <div className="flex items-end gap-2"><img src="/images/aapa.svg" alt="" className="size-7" /><div className="typing rounded-2xl rounded-bl-sm bg-white px-4 py-3 shadow-sm"><span /><span /><span /></div></div>}
           </div>
 
-          <div className="border-t border-slate-100 bg-white px-3 pt-2.5 pb-3">
+          <div className="border-t border-slate-100 bg-white px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             <div className="mb-2 flex gap-1.5 overflow-x-auto pb-1">
               {suggest.map((s) => (
                 <button key={s} onClick={() => send(s)} disabled={busy} className={cx('shrink-0 rounded-full border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-medium text-brand-dark transition hover:bg-sky-100 disabled:opacity-50', isUrdu(s) && 'font-urdu')}>{s}</button>

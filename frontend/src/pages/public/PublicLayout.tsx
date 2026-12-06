@@ -130,7 +130,7 @@ function Navbar() {
           </button>
         </div>
       </nav>
-      <div className={cx('overflow-hidden border-t border-sky-100 bg-white transition-[max-height] duration-300 xl:hidden', mobile ? 'max-h-[80vh]' : 'max-h-0 border-t-0')}>
+      <div className={cx('overflow-hidden border-t border-sky-100 bg-white transition-[max-height] duration-300 xl:hidden', mobile ? 'max-h-[calc(100dvh-72px)] overflow-y-auto overscroll-contain' : 'max-h-0 border-t-0')}>
         <ul className="container-x space-y-1 overflow-y-auto py-3">
           {NAV.map((n) => (
             <li key={n.to}>{n.whatsapp

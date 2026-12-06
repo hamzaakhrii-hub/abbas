@@ -273,13 +273,13 @@ export function Modal({ open, onClose, title, children, footer, size = 'md' }: {
   return createPortal(
     <div className="fixed inset-0 z-[60] flex items-end justify-center p-0 sm:items-center sm:p-4 print:static print:block print:p-0" role="dialog" aria-modal="true">
       <div className="no-print absolute inset-0 animate-fade-in bg-navy/40 backdrop-blur-sm" onClick={onClose} />
-      <div ref={ref} className={cx('relative flex max-h-[92vh] w-full animate-scale-in flex-col rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl print:max-h-none print:max-w-none print:shadow-none', w)}>
-        <header className="no-print flex items-center justify-between gap-4 border-b border-slate-100 px-6 py-4">
+      <div ref={ref} className={cx('relative flex max-h-[92dvh] w-full animate-scale-in flex-col rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl print:max-h-none print:max-w-none print:shadow-none', w)}>
+        <header className="no-print flex shrink-0 items-center justify-between gap-4 border-b border-slate-100 px-5 py-4 sm:px-6">
           <h2 className="font-display text-lg font-semibold text-navy">{title}</h2>
           <IconButton icon={LuX} label="Close" onClick={onClose} />
         </header>
-        <div className="flex-1 overflow-y-auto px-6 py-5 print:overflow-visible print:p-0">{children}</div>
-        {footer && <footer className="no-print flex flex-wrap justify-end gap-2 border-t border-slate-100 px-6 py-4">{footer}</footer>}
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6 print:overflow-visible print:p-0">{children}</div>
+        {footer && <footer className="no-print flex flex-wrap justify-end gap-2 border-t border-slate-100 px-6 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">{footer}</footer>}
       </div>
     </div>,
     document.body,

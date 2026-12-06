@@ -364,7 +364,7 @@ export function Lightbox({ items, index, onClose, onIndex }: { items: SiteData['
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-navy/85 p-4 backdrop-blur" role="dialog" aria-modal="true" aria-label={it.title}>
       <button className="absolute inset-0" aria-label="Close" onClick={onClose} />
       <figure key={it.id} className="relative w-full max-w-4xl animate-scale-in">
-        <img src={it.image_url} alt={it.title} className="max-h-[78vh] w-full rounded-2xl bg-white object-contain" />
+        <img src={it.image_url} alt={it.title} className="max-h-[78dvh] w-full rounded-2xl bg-white object-contain" />
         <figcaption className="mt-3 text-center text-white">{it.title} <span className="text-sky-200">· {it.category}</span></figcaption>
       </figure>
       <button onClick={() => onIndex((index - 1 + items.length) % items.length)} aria-label="Previous" className="absolute left-3 flex size-12 items-center justify-center rounded-full bg-white/15 text-2xl text-white hover:bg-white/25"><LuChevronLeft /></button>
