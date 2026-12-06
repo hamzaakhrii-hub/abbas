@@ -12,3 +12,8 @@ if (boot) {
     setTimeout(() => boot.remove(), 500);
   }, wait);
 }
+
+// Installable app: register the service worker (needs https, or localhost while developing).
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => { /* the site still works without it */ }); });
+}

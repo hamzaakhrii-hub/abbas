@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { FaWhatsapp } from 'react-icons/fa';
 import { SiteHelpers } from '../../components/assistant';
+import { InstallAppButton } from '../../components/installApp';
 import { SCHOOL, whatsappUrl } from '../../../../shared/school';
 import { LuHouse, LuInfo, LuBookOpen, LuSchool, LuClipboardPen, LuMegaphone, LuImage, LuChevronRight, LuChevronDown, LuClock, LuFacebook, LuInstagram, LuYoutube, LuMail, LuMenu, LuPhone, LuX, LuLogIn, LuMapPin, LuLayoutDashboard, LuMessageCircle, LuTwitter } from 'react-icons/lu';
 import { Link, useLocation } from '../../lib/router';
@@ -154,6 +155,7 @@ function Footer({ site }: { site: SiteData | null }) {
           <img src="/images/logo-crest.svg?v=2" alt="Abbas Public School — Learn Today, Lead Tomorrow" width={128} height={128} className="size-32 rounded-full bg-white p-1 shadow-lg shadow-black/20" loading="lazy" />
           <p className="mt-4 text-sm leading-relaxed text-slate-400">Quality education from Class 1 to Class 10, nurturing confident learners and responsible future leaders.</p>
           {s && <SocialLinks socials={s.socials} className="mt-4 text-sky-200" />}
+          <InstallAppButton variant="dark" className="mt-5" />
         </div>
         <div>
           <h3 className="flex items-center gap-2 font-display text-sm font-semibold tracking-wide text-white uppercase"><LuInfo className="text-sky" /> Quick links</h3>

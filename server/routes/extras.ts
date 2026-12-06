@@ -6,6 +6,8 @@ import { Router, RawResponse, bad, forbidden, int, notFound, type Ctx } from '..
 import { assertClassAccess, canViewStudent, parentOf, requireAuth, requireRole, studentOf, teacherOf } from '../lib/auth.ts';
 import { addDays, adminIds, audit, classTeacherUserIds, mimeFor, notify, saveUpload, studentUserIds } from '../lib/util.ts';
 import { recomputeSummary } from '../services/attendance.ts';
+import { amountInWords } from '../services/challan.ts';
+import { TEMPLATE_CSV, previewImport, readSheet, runImport } from '../services/importer.ts';
 import { schoolInfo } from './public.ts';
 import { DATE_RE, isValidDate, str } from '../../shared/validation.ts';
 
@@ -46,6 +48,41 @@ const photoDir = (ctx: Ctx) => path.join(ctx.cfg.uploadDir, 'photos');
 
 export function extrasRoutes() {
   const r = new Router('/api');
+
+  // ======================= Bulk student import (Excel / CSV) =======================
+  r.get('/admin/students/import-template', admin, () => new RawResponse('\uFEFF' + TEMPLATE_CSV, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="students-import-template.csv"' }));
+  r.post('/admin/students/import', admin, (ctx) => {
+    const raw = String(ctx.body?.file?.data ?? '').replace(/^data:[^;]+;base64,/, '');
+    if (!raw) throw bad('Choose an Excel or CSV file.');
+    const pv = previewImport(ctx.db, readSheet(Buffer.from(raw, 'base64')));
+    const valid = pv.rows.filter((x) => !x.errors.length).length;
+    if (ctx.body?.dry_run !== false) return { ...pv, valid, invalid: pv.rows.length - valid };
+    if (!valid) throw bad('No valid rows to import. Fix the errors shown and try again.');
+    const out = runImport(ctx.db, pv.rows, { createParents: ctx.body?.create_parents !== false });
+    audit(ctx, 'import', 'students', null, { created: out.created.length, parents: out.parents.length, skipped: out.skipped });
+    return out;
+  });
+
+  // ======================= Fee receipts =======================
+  r.get('/receipts/:id', requireAuth, (ctx) => {
+    const p = get<any>(ctx.db, `SELECT p.*, f.title, f.period, f.amount fee_amount, f.discount, f.amount_paid, f.items, f.student_id, f.due_date,
+        u.full_name, sp.admission_no, sp.roll_no, sp.guardian_name, c.name class_name, a.name session_name, ru.full_name recorded_by_name
+        FROM fee_payments p JOIN fee_records f ON f.id = p.fee_record_id JOIN student_profiles sp ON sp.id = f.student_id JOIN users u ON u.id = sp.user_id
+        JOIN classes c ON c.id = sp.class_id JOIN academic_sessions a ON a.id = f.session_id LEFT JOIN users ru ON ru.id = p.recorded_by WHERE p.id = ?`, int(ctx.params.id));
+    if (!p) throw notFound('Receipt not found.');
+    if (ctx.user!.role === 'teacher' || !canViewStudent(ctx, p.student_id)) throw forbidden();
+    const paidBefore = get<{ s: number }>(ctx.db, 'SELECT COALESCE(SUM(amount), 0) s FROM fee_payments WHERE fee_record_id = ? AND (paid_on < ? OR (paid_on = ? AND id < ?))', p.fee_record_id, p.paid_on, p.paid_on, p.id)!.s;
+    const payable = Math.round((p.fee_amount - p.discount) * 100) / 100;
+    const balance = Math.max(0, Math.round((payable - paidBefore - p.amount) * 100) / 100);
+    let items: { label: string; amount: number }[] = [];
+    try { items = JSON.parse(p.items || '[]'); } catch { /* old records */ }
+    return {
+      id: p.id, receipt_no: p.receipt_no, paid_on: p.paid_on, method: p.method, notes: p.notes, amount: p.amount, amount_in_words: amountInWords(p.amount),
+      fee: { title: p.title, period: p.period, total: p.fee_amount, discount: p.discount, payable, paid_before: paidBefore, balance, items: items.length ? items : [{ label: p.title, amount: p.fee_amount }] },
+      student: { name: p.full_name, admission_no: p.admission_no, roll_no: p.roll_no, father: p.guardian_name, class_name: p.class_name, session: p.session_name },
+      received_by: p.recorded_by_name, school: schoolInfo(ctx.db),
+    };
+  });
 
   // ======================= Student photos (private: only people who may see the student) =======================
   r.get('/students/:id/photo', requireAuth, (ctx) => {

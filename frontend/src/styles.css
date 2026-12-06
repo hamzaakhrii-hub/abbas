@@ -283,3 +283,38 @@
   .cert-sign { padding-top: 10mm; }
   .cert-sign > div { width: 30mm; }
 }
+
+/* ============ Fee receipt ============ */
+.rcpt-sheet { max-width: 194mm; margin: 0 auto; }
+.rcpt { position: relative; background: #fff; border: .35mm solid #CBD5E1; border-radius: 3mm; padding: 4.5mm 6mm; font-family: "Inter", Arial, sans-serif; color: #0F172A; box-shadow: 0 10px 30px -18px rgb(15 23 42 / .4); break-inside: avoid; overflow: hidden; }
+.rcpt::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 1.6mm; background: linear-gradient(90deg, #0B2545, #0369A1 60%, #F5B83D); }
+.rcpt-head { display: flex; align-items: center; gap: 3mm; padding-bottom: 2.5mm; border-bottom: .3mm dashed #CBD5E1; }
+.rcpt-head img { height: 11.5mm; }
+.rcpt-head h2 { margin: 0; font-family: "Poppins", Arial, sans-serif; font-size: 5.4mm; color: #0B2545; }
+.rcpt-head p { margin: .5mm 0 0; font-size: 2.8mm; color: #64748B; }
+.rcpt-badge { margin-left: auto; text-align: right; }
+.rcpt-badge strong { display: inline-block; padding: 1mm 3mm; border-radius: 99mm; background: #0B2545; color: #FDE68A; font-size: 3mm; letter-spacing: .06em; text-transform: uppercase; }
+.rcpt-badge span { display: block; margin-top: 1mm; font-size: 2.6mm; color: #64748B; }
+.rcpt-meta, .rcpt-student { display: grid; gap: 1.4mm 5mm; margin-top: 2.5mm; }
+.rcpt-meta { grid-template-columns: repeat(3, 1fr); padding: 2mm 3mm; border-radius: 2mm; background: #F0F9FF; }
+.rcpt-student { grid-template-columns: repeat(2, 1fr); }
+.rcpt-meta span, .rcpt-student span { display: block; font-size: 2.3mm; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: #64748B; }
+.rcpt-meta b, .rcpt-student b { font-size: 3.4mm; color: #0B2545; }
+.rcpt-table { width: 100%; margin-top: 3mm; border-collapse: collapse; font-size: 3.3mm; }
+.rcpt-table th { text-align: left; padding: 1.4mm 2.5mm; background: #0B2545; color: #fff; font-size: 2.6mm; letter-spacing: .06em; text-transform: uppercase; }
+.rcpt-table th:last-child, .rcpt-table td:last-child { text-align: right; }
+.rcpt-table td { padding: 1.3mm 2.5mm; border-bottom: .25mm solid #E2E8F0; }
+.rcpt-table small { color: #64748B; }
+.rcpt-table tfoot td { font-weight: 700; border-bottom: none; }
+.rcpt-table tr.rcpt-paid td { background: #ECFDF5; color: #047857; font-size: 3.8mm; }
+.rcpt-words { margin: 1.8mm 0 0; font-size: 3.1mm; color: #334155; }
+.rcpt-words span { font-weight: 700; color: #0B2545; }
+.rcpt-foot { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 3.5mm; }
+.rcpt-stamp { padding: 1.5mm 4mm; border: .6mm solid #059669; border-radius: 1.5mm; color: #059669; font-family: "Poppins", Arial, sans-serif; font-weight: 800; font-size: 4.6mm; letter-spacing: .15em; text-transform: uppercase; transform: rotate(-6deg); opacity: .85; }
+.rcpt-stamp.part { border-color: #D97706; color: #D97706; }
+.rcpt-sign { width: 55mm; text-align: center; font-size: 2.8mm; color: #475569; }
+.rcpt-sign span { display: block; border-top: .3mm solid #334155; margin-bottom: 1mm; }
+.rcpt-cut { position: relative; margin: 5mm 0; border-top: .35mm dashed #94A3B8; text-align: center; }
+.rcpt-cut span { position: relative; top: -2.2mm; padding: 0 3mm; background: #F1F5F9; font-size: 2.6mm; color: #94A3B8; }
+@media print { .rcpt { box-shadow: none; } .rcpt-cut span { background: #fff; } }
+@media screen and (max-width: 640px) { .rcpt { padding: 5mm 4mm; } .rcpt-meta { grid-template-columns: 1fr 1fr; } .rcpt-head h2 { font-size: 4.4mm; } }

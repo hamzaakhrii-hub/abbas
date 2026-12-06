@@ -172,3 +172,64 @@ export function CertificatePrint({ id }: { id: number }) {
     </PrintShell>
   );
 }
+
+// ---------------- Fee receipt (two copies on one A4: school + parent) ----------------
+const METHOD: Record<string, string> = { cash: 'Cash', bank_transfer: 'Bank transfer', cheque: 'Cheque', online: 'Online' };
+const rs = (n: number) => `Rs ${Math.round(n).toLocaleString('en-PK')}`;
+
+export function ReceiptPrint({ id }: { id: number }) {
+  const { data: r, error, loading } = useApi<any>(`/api/receipts/${id}`);
+  if (loading) return <Loader full label="Preparing receipt…" />;
+  if (error) return <div className="p-6"><ErrorNote error={error} /></div>;
+  return (
+    <PrintShell title={`Receipt ${r.receipt_no}`} hint="Two copies: school and parent">
+      <div className="rcpt-sheet">
+        <ReceiptCopy r={r} copy="Parent copy" />
+        <div className="rcpt-cut"><span>✂ cut here</span></div>
+        <ReceiptCopy r={r} copy="School copy" />
+      </div>
+    </PrintShell>
+  );
+}
+
+function ReceiptCopy({ r, copy }: { r: any; copy: string }) {
+  const addr = r.school.address && !String(r.school.address).startsWith('[') ? r.school.address : '';
+  return (
+    <article className="rcpt">
+      <header className="rcpt-head">
+        <img src={LOGO} alt="" />
+        <div><h2>Abbas Public School</h2><p>{[addr, r.school.phone].filter(Boolean).join(' · ')}</p></div>
+        <div className="rcpt-badge"><strong>Fee Receipt</strong><span>{copy}</span></div>
+      </header>
+      <div className="rcpt-meta">
+        <div><span>Receipt No.</span><b>{r.receipt_no}</b></div>
+        <div><span>Date</span><b>{fmtDate(r.paid_on)}</b></div>
+        <div><span>Paid by</span><b>{METHOD[r.method] ?? r.method}</b></div>
+      </div>
+      <div className="rcpt-student">
+        <div><span>Student</span><b>{r.student.name}</b></div>
+        <div><span>Father / Guardian</span><b>{r.student.father}</b></div>
+        <div><span>Class</span><b>{r.student.class_name} · Roll {r.student.roll_no}</b></div>
+        <div><span>Admission No.</span><b>{r.student.admission_no}</b></div>
+      </div>
+      <table className="rcpt-table">
+        <thead><tr><th>Fee</th><th>Amount</th></tr></thead>
+        <tbody>
+          {r.fee.items.map((it: any, i: number) => <tr key={i}><td>{it.label}{i === 0 && r.fee.period ? <small> ({r.fee.period})</small> : null}</td><td>{rs(it.amount)}</td></tr>)}
+          {r.fee.discount > 0 && <tr><td>Discount</td><td>− {rs(r.fee.discount)}</td></tr>}
+          {r.fee.paid_before > 0 && <tr><td>Paid earlier</td><td>− {rs(r.fee.paid_before)}</td></tr>}
+        </tbody>
+        <tfoot>
+          <tr className="rcpt-paid"><td>Amount received</td><td>{rs(r.amount)}</td></tr>
+          <tr><td>Balance remaining</td><td>{r.fee.balance > 0 ? rs(r.fee.balance) : 'Nil — fully paid'}</td></tr>
+        </tfoot>
+      </table>
+      <p className="rcpt-words"><span>In words:</span> {r.amount_in_words}</p>
+      {r.notes && <p className="rcpt-words"><span>Note:</span> {r.notes}</p>}
+      <footer className="rcpt-foot">
+        <div className={r.fee.balance > 0 ? 'rcpt-stamp part' : 'rcpt-stamp'}>{r.fee.balance > 0 ? 'Part paid' : 'Paid'}</div>
+        <div className="rcpt-sign"><span />Received by{r.received_by ? ` — ${r.received_by}` : ''}</div>
+      </footer>
+    </article>
+  );
+}

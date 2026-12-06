@@ -17,12 +17,12 @@ import { portalRoutes } from './routes/portal.ts';
 
 const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const CSRF_EXEMPT = new Set(['/api/auth/login']);
-const UPLOAD_PATHS = [/^\/api\/public\/admissions$/, /^\/api\/staff\/materials$/, /^\/api\/admin\/gallery$/];
+const UPLOAD_PATHS = [/^\/api\/public\/admissions$/, /^\/api\/staff\/materials$/, /^\/api\/admin\/gallery$/, /^\/api\/admin\/students\/import$/, /^\/api\/admin\/students\/\d+\/photo$/, /^\/api\/student\/assignments\/\d+\/submit$/];
 
 const STATIC_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp',
-  '.ico': 'image/x-icon', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8', '.woff2': 'font/woff2',
+  '.ico': 'image/x-icon', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8', '.woff2': 'font/woff2',
 };
 
 export function createApp(db: DB, cfg: Config) {
@@ -130,7 +130,7 @@ export function createApp(db: DB, cfg: Config) {
     const isAsset = rel.startsWith('/assets/') || rel.startsWith('/images/') || rel.startsWith('/media/');
     res.writeHead(200, {
       'Content-Type': STATIC_TYPES[ext] ?? 'application/octet-stream',
-      'Cache-Control': ext === '.html' ? 'no-cache' : isAsset ? 'public, max-age=86400' : 'public, max-age=3600',
+      'Cache-Control': ext === '.html' || rel === '/sw.js' || ext === '.webmanifest' ? 'no-cache' : isAsset ? 'public, max-age=86400' : 'public, max-age=3600',
     });
     if (req.method === 'HEAD') return res.end();
     // index.html carries absolute links for link previews (WhatsApp/Facebook need a full address)

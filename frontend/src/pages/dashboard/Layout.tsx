@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { InstallAppButton } from '../../components/installApp';
 import type { IconType } from 'react-icons';
 import { LuBell, LuCheckCheck, LuChevronDown, LuExternalLink, LuKeyRound, LuLogOut, LuMenu, LuPanelLeftClose, LuPanelLeftOpen, LuX, LuMegaphone, LuClipboardCheck, LuAward, LuWallet, LuNotebookPen, LuGraduationCap, LuInfo } from 'react-icons/lu';
 import { Link, navigate, useLocation } from '../../lib/router';
@@ -187,6 +188,7 @@ export function DashboardLayout({ user, nav, children, title }: { user: User; na
           </button>
           <p className="min-w-0 truncate font-display font-semibold text-navy">{title}</p>
           <div className="ml-auto flex items-center gap-1 sm:gap-2">
+            <InstallAppButton className="hidden sm:inline-flex" />
             <NotificationCenter role={user.role} />
             <ProfileMenu user={user} />
           </div>

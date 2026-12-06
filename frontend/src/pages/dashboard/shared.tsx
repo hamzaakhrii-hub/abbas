@@ -298,8 +298,8 @@ export function FeesView({ data }: { data: any }) {
         </Table>
       </Card>
       <Card title="Payment history" icon={LuFileText} padded={false}>
-        <Table head={['Receipt', 'Fee', 'Date', 'Method', 'Amount']} empty={!data.payments.length}>
-          {data.payments.map((p: any) => <tr key={p.id}><td className="font-mono text-xs">{p.receipt_no}</td><td>{p.title}</td><td>{fmtDate(p.paid_on)}</td><td>{titleCase(p.method)}</td><td className="font-semibold">{money(p.amount)}</td></tr>)}
+        <Table head={['Receipt', 'Fee', 'Date', 'Method', 'Amount', '']} empty={!data.payments.length}>
+          {data.payments.map((p: any) => <tr key={p.id}><td className="font-mono text-xs">{p.receipt_no}</td><td>{p.title}</td><td>{fmtDate(p.paid_on)}</td><td>{titleCase(p.method)}</td><td className="font-semibold">{money(p.amount)}</td><td><Link to={`/receipt/${p.id}`} className="inline-flex items-center gap-1 text-sm font-medium text-brand hover:underline"><LuPrinter /> Receipt</Link></td></tr>)}
         </Table>
       </Card>
     </div>

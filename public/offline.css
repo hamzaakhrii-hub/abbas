@@ -1,0 +1,6 @@
+body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: linear-gradient(160deg, #F0F9FF, #fff 60%, #E0F2FE); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #0B2545; }
+main { max-width: 360px; padding: 32px 24px; text-align: center; }
+h1 { margin: 18px 0 8px; font-size: 24px; }
+p { margin: 0 0 10px; color: #475569; line-height: 1.55; }
+.ur { font-size: 15px; }
+a { display: inline-block; margin-top: 14px; padding: 12px 22px; border-radius: 999px; background: #0B2545; color: #fff; text-decoration: none; font-weight: 600; }

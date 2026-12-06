@@ -649,3 +649,49 @@ describe('student photos', () => {
     assert.equal((await student.post(`/api/admin/students/${sid}/photo`, { file: { name: 'me.png', data: png } })).status, 403);
   });
 });
+
+describe('bulk import and receipts', () => {
+  test('imports students from Excel, previews errors first, links siblings to one parent', async () => {
+    const admin = await as(s.base, 'admin');
+    const fs = await import('node:fs');
+    const file = { name: 'students.xlsx', data: fs.readFileSync(new URL('./fixtures/students.xlsx', import.meta.url)).toString('base64') };
+    const pv = await admin.post('/api/admin/students/import', { file, dry_run: true });
+    assert.equal(pv.status, 200, JSON.stringify(pv.data));
+    assert.equal(pv.data.valid, 2);
+    assert.equal(pv.data.invalid, 1);
+    const ok = pv.data.rows.filter((r: any) => !r.errors.length);
+    assert.equal(ok[0].data.date_of_birth, '2014-03-05', 'Excel dates are understood');
+    assert.equal(ok[0].data.guardian_phone, '0300-1112233', 'lost leading zero restored');
+    assert.equal(ok[1].data.class_name, 'Class 4', 'roman numerals');
+    assert.ok(!get(s.db, `SELECT 1 FROM users WHERE full_name = 'Bilal Hussain'`), 'preview saves nothing');
+    const res = await admin.post('/api/admin/students/import', { file, dry_run: false });
+    assert.equal(res.status, 200);
+    assert.equal(res.data.created.length, 2);
+    assert.equal(res.data.parents.length, 1, 'siblings share one parent');
+    assert.deepEqual(res.data.parents[0].children.sort(), ['Bilal Hussain', 'Sara Hussain']);
+    const parent = new Client(s.base);
+    assert.equal((await parent.login(res.data.parents[0].username, res.data.parents[0].password)).status, 200);
+    assert.equal((await parent.get('/api/parent/children')).data.length, 2);
+    const csv = { name: 'a.csv', data: Buffer.from('Name,Class,DOB,Gender,Guardian Name,Guardian Phone\nZain,2,01/02/2019,Male,Asif,03001234567\n').toString('base64') };
+    assert.equal((await admin.post('/api/admin/students/import', { file: csv })).data.valid, 1);
+    assert.equal((await (await as(s.base, 'student')).post('/api/admin/students/import', { file: csv })).status, 403);
+  });
+
+  test('fee receipts can be opened by admin and the family only', async () => {
+    const admin = await as(s.base, 'admin');
+    const sid = demoStudentId();
+    const fee = get<{ id: number }>(s.db, `SELECT id FROM fee_records WHERE student_id = ? AND status <> 'paid' LIMIT 1`, sid);
+    assert.ok(fee);
+    const bal = get<{ b: number }>(s.db, 'SELECT amount - discount - amount_paid b FROM fee_records WHERE id = ?', fee!.id)!.b;
+    const pay = await admin.post(`/api/admin/fees/${fee!.id}/payments`, { amount: Math.min(500, bal), paid_on: today(s.db), method: 'cash' });
+    assert.equal(pay.status, 200, JSON.stringify(pay.data));
+    const r = await admin.get(`/api/receipts/${pay.data.payment_id}`);
+    assert.equal(r.status, 200);
+    assert.equal(r.data.receipt_no, pay.data.receipt_no);
+    assert.match(r.data.amount_in_words, /^Rupees /);
+    const student = await as(s.base, 'student');
+    assert.equal((await student.get(`/api/receipts/${pay.data.payment_id}`)).status, 200);
+    const uname = get<{ username: string }>(s.db, `SELECT username FROM users WHERE role = 'teacher' AND username NOT IN ('teacher','usman.raza') AND is_active = 1 LIMIT 1 OFFSET 1`)!.username;
+    assert.equal((await (await as(s.base, uname)).get(`/api/receipts/${pay.data.payment_id}`)).status, 403);
+  });
+});

@@ -108,6 +108,7 @@ export function FeesAdminPage() {
     try {
       const r = await pf.submit((v) => post(`/api/admin/fees/${pay.id}/payments`, { ...v, amount: Number(v.amount) }));
       toast(`Payment recorded · Receipt ${r.receipt_no}`); setPay(null); reload();
+      if (r.payment_id) navigate(`/receipt/${r.payment_id}`);
     } catch (e: any) { toast(e.message, 'error'); }
   };
   return (
@@ -164,7 +165,7 @@ export function FeesAdminPage() {
       </Modal>
       <Modal open={!!history} onClose={() => setHistory(null)} title={`Payments · ${history?.full_name ?? ''}`}>
         {!payments ? <LoadingBlock /> : !payments.length ? <EmptyState title="No payments recorded" /> : (
-          <ul className="divide-y divide-slate-100">{payments.map((p) => <li key={p.id} className="flex justify-between py-3 text-sm"><span><span className="block font-mono text-xs">{p.receipt_no}</span>{fmtDate(p.paid_on)} · {titleCase(p.method)} · by {p.recorded_by_name ?? '—'}</span><strong>{money(p.amount)}</strong></li>)}</ul>
+          <ul className="divide-y divide-slate-100">{payments.map((p) => <li key={p.id} className="flex items-center justify-between gap-3 py-3 text-sm"><span className="flex-1"><span className="block font-mono text-xs">{p.receipt_no}</span>{fmtDate(p.paid_on)} · {titleCase(p.method)} · by {p.recorded_by_name ?? '—'}</span><strong>{money(p.amount)}</strong><Button size="sm" variant="outline" icon={LuPrinter} onClick={() => navigate(`/receipt/${p.id}`)}>Print</Button></li>)}</ul>
         )}
       </Modal>
     </>

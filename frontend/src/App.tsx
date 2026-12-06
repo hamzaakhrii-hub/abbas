@@ -5,7 +5,7 @@ import { ToastProvider, Loader, TopProgress } from './components/ui';
 import { PublicLayout, SiteProvider } from './pages/public/PublicLayout';
 import { AboutPage, AcademicsPage, ClassDetailPage, ClassesPage, ContactPage, GalleryPage, HomePage, NoticesPage, NotFoundPage, PrivacyPage } from './pages/public/pages';
 import { AdmissionsPage } from './pages/public/Admissions';
-import { IdCardsPrint, CertificatePrint } from './pages/print/PrintPages';
+import { IdCardsPrint, CertificatePrint, ReceiptPrint } from './pages/print/PrintPages';
 import { ForgotPasswordPage, LoginPage, ResetPasswordPage } from './pages/public/Login';
 import { DashboardApp } from './pages/dashboard/DashboardApp';
 import { ChallanPage } from './pages/challan/ChallanPage';
@@ -23,7 +23,7 @@ const PUBLIC: [string, (p: Record<string, string>) => ReactNode][] = [
   ['/privacy', () => <PrivacyPage />],
 ];
 
-const TITLES: Record<string, string> = { '/challan/batch': 'Fee challans', '/about': 'About Us', '/academics': 'Academics', '/classes': 'Classes', '/admissions': 'Admissions', '/notices': 'Notice Board', '/gallery': 'Gallery', '/contact': 'Contact Us', '/privacy': 'Privacy Policy', '/login': 'Sign in', '/forgot-password': 'Forgot password', '/reset-password': 'Choose a new password' };
+const TITLES: Record<string, string> = { '/challan/batch': 'Fee challans', '/about': 'About Us', '/academics': 'Academics', '/classes': 'Classes', '/admissions': 'Admissions', '/notices': 'Notice Board', '/gallery': 'Gallery', '/contact': 'Contact Us', '/privacy': 'Privacy Policy', '/login': 'Sign in', '/receipt': 'Fee receipt', '/forgot-password': 'Forgot password', '/reset-password': 'Choose a new password' };
 
 function Routes() {
   const { path } = useLocation();
@@ -45,6 +45,11 @@ function Routes() {
   if (path === '/login') return <LoginPage />;
   if (path === '/forgot-password') return <ForgotPasswordPage />;
   if (path === '/reset-password') return <ResetPasswordPage />;
+  if (path.startsWith('/receipt/')) {
+    if (loading) return <Loader full label="Preparing receipt…" />;
+    if (!user) { navigate(`/login?next=${encodeURIComponent(path)}`, { replace: true }); return null; }
+    return <ReceiptPrint key={path} id={Number(path.split('/')[2])} />;
+  }
   if (path.startsWith('/print/')) {
     if (loading) return <Loader full label="Preparing…" />;
     if (!user || user.role !== 'admin') { navigate(user ? homeFor(user.role) : `/login?next=${encodeURIComponent(path)}`, { replace: true }); return null; }

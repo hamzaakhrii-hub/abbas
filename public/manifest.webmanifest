@@ -1,0 +1,24 @@
+{
+  "name": "Abbas Public School",
+  "short_name": "Abbas School",
+  "description": "Abbas Public School — admissions, notices, results, attendance, homework and fees for parents, students and staff.",
+  "id": "/",
+  "start_url": "/?source=app",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F0F9FF",
+  "theme_color": "#0B2545",
+  "lang": "en",
+  "categories": ["education"],
+  "icons": [
+    { "src": "/images/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/images/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/images/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Sign in", "url": "/login", "icons": [{ "src": "/images/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Admissions", "url": "/admissions", "icons": [{ "src": "/images/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Notice Board", "url": "/notices", "icons": [{ "src": "/images/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

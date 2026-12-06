@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { LuDownload, LuEye, LuKeyRound, LuLink, LuPencil, LuPlus, LuUserCheck, LuUserPlus, LuUserX, LuUsers, LuGraduationCap, LuTrash2, LuShieldCheck } from 'react-icons/lu';
+import { ImportStudentsModal } from './importStudents';
+import { LuFileSpreadsheet, LuDownload, LuEye, LuKeyRound, LuLink, LuPencil, LuPlus, LuUserCheck, LuUserPlus, LuUserX, LuUsers, LuGraduationCap, LuTrash2, LuShieldCheck } from 'react-icons/lu';
 import { useApi, useForm } from '../../../lib/hooks';
 import { del, download, post, put } from '../../../lib/api';
 import { Link, navigate, useLocation } from '../../../lib/router';
@@ -24,13 +25,15 @@ export function StudentsPage() {
   const [edit, setEdit] = useState<any>(search.get('new') ? {} : null);
   const [creds, setCreds] = useState<Creds>(null);
   const [toggle, setToggle] = useState<any>(null);
+  const [importing, setImporting] = useState(false);
   const act = useAction();
   const sorted = search.get('sort') === 'attendance' ? [...(data ?? [])].sort((a, b) => a.attendance_pct - b.attendance_pct) : data ?? [];
 
   return (
     <>
       <PageHeader title="Students" subtitle={`${data?.length ?? '…'} ${status === 'all' ? '' : status} students in the current session`}
-        actions={<><Button variant="outline" icon={LuDownload} onClick={() => act(() => download(`/api/admin/export/students${classId ? `?class_id=${classId}` : ''}`))}>Export CSV</Button><Button icon={LuUserPlus} onClick={() => setEdit({})}>Add student</Button></>} />
+        actions={<><Button variant="outline" icon={LuDownload} onClick={() => act(() => download(`/api/admin/export/students${classId ? `?class_id=${classId}` : ''}`))}>Export CSV</Button><Button variant="outline" icon={LuFileSpreadsheet} onClick={() => setImporting(true)}>Import from Excel</Button><Button icon={LuUserPlus} onClick={() => setEdit({})}>Add student</Button></>} />
+      <ImportStudentsModal open={importing} onClose={() => setImporting(false)} onDone={reload} />
       <Card padded={false}>
         <div className="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center">
           <SearchInput value={q} onChange={setQ} placeholder="Search name, admission no., guardian…" />
