@@ -201,25 +201,54 @@
 @keyframes chat-pop { from { opacity: 0; transform: translateY(12px) scale(.96) } to { opacity: 1; transform: none } }
 @media (prefers-reduced-motion: reduce) { .aapa-ring, .typing span, .chat-pop { animation: none } }
 
-/* ============ Printable ID cards ============ */
+/* ============ Printable ID cards (CR80: 85.6 × 54 mm) ============ */
 .idcard-grid { display: grid; grid-template-columns: repeat(2, 85.6mm); gap: 1.8mm 6mm; justify-content: center; }
-.idcard { width: 85.6mm; height: 54mm; border-radius: 3mm; overflow: hidden; background: #fff; border: 0.3mm solid #cbd5e1; display: flex; flex-direction: column; break-inside: avoid; font-family: "Inter", sans-serif; box-shadow: 0 4px 14px -6px rgb(15 23 42 / .25); }
-.idcard-head { display: flex; align-items: center; gap: 2mm; padding: 1.8mm 3mm; background: linear-gradient(90deg, #0284C7, #0369A1); color: #fff; }
-.idcard-head img { width: 8mm; height: 8mm; object-fit: contain; background: #fff; border-radius: 50%; padding: .7mm; }
-.idcard-head strong { display: block; font-family: "Poppins", sans-serif; font-size: 3.4mm; line-height: 1.1; }
-.idcard-head span { display: block; font-size: 2.1mm; opacity: .85; }
-.idcard-body { flex: 1; display: flex; gap: 3mm; padding: 2.2mm 3mm 1mm; }
-.idcard-photo { width: 18mm; height: 22mm; overflow: hidden; border: 0.3mm dashed #94A3B8; border-radius: 1.5mm; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: "Poppins", sans-serif; font-weight: 700; font-size: 5mm; color: #0284C7; background: #F0F9FF; flex-shrink: 0; }
-.idcard-photo img { width: 100%; height: 100%; object-fit: cover; border-radius: 1.2mm; }
 .idcard-wrap { break-inside: avoid; }
 .idcard-tools { display: flex; justify-content: center; padding: 1mm 0 2mm; }
 @media print { .idcard-tools { display: none; } }
-.idcard-photo small { font-size: 1.8mm; font-weight: 400; color: #94A3B8; font-family: "Inter", sans-serif; }
-.idcard dl { margin: 0; font-size: 2.3mm; line-height: 1.25; min-width: 0; }
-.idcard dt { color: #64748B; font-size: 1.8mm; text-transform: uppercase; letter-spacing: .02em; }
-.idcard dd { margin: 0 0 .5mm; color: #0F172A; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.idcard dd.idcard-name { font-size: 3mm; color: #0369A1; }
-.idcard-foot { display: flex; justify-content: space-between; padding: 1.2mm 3mm; background: #F1F5F9; font-size: 1.9mm; color: #334155; border-top: 0.3mm solid #E2E8F0; }
+
+.idc { position: relative; width: 85.6mm; height: 54mm; border-radius: 3.2mm; overflow: hidden; background: #fff; color: #0B2545; font-family: "Inter", Arial, sans-serif; box-shadow: 0 10px 28px -14px rgb(11 37 69 / .45), 0 0 0 .25mm #dbe4ee; break-inside: avoid; }
+.idc-bg { position: absolute; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(circle at 108% 118%, rgb(245 184 61 / .30) 0 17mm, transparent 17.2mm),
+    radial-gradient(circle at 102% 112%, rgb(14 165 233 / .16) 0 27mm, transparent 27.2mm),
+    radial-gradient(rgb(3 105 161 / .07) .25mm, transparent .32mm) 0 0 / 2.6mm 2.6mm; }
+.idc-head { position: relative; display: flex; align-items: center; gap: 2mm; height: 12.5mm; padding: 0 3mm; color: #fff;
+  background: linear-gradient(100deg, #0B2545 0%, #0B3B66 45%, #0369A1 100%); box-shadow: inset 0 -.6mm 0 #F5B83D; }
+.idc-head::after { content: ""; position: absolute; right: -6mm; top: -8mm; width: 26mm; height: 26mm; border-radius: 50%; background: rgb(255 255 255 / .07); }
+.idc-logo { height: 9.4mm; width: auto; filter: drop-shadow(0 .4mm .6mm rgb(0 0 0 / .35)); flex-shrink: 0; }
+.idc-school { min-width: 0; line-height: 1.05; }
+.idc-school strong { display: block; font-family: "Poppins", Arial, sans-serif; font-size: 3.45mm; font-weight: 700; letter-spacing: .02em; white-space: nowrap; }
+.idc-school span { display: block; margin-top: .4mm; font-family: "Fraunces", Georgia, serif; font-style: italic; font-size: 2.05mm; color: #BAE6FD; }
+.idc-tag { position: relative; z-index: 1; margin-left: auto; padding: .7mm 2mm; border-radius: 99mm; background: linear-gradient(180deg, #FCD34D, #F0A928); color: #0B2545; font-size: 1.75mm; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; box-shadow: 0 .4mm .8mm rgb(0 0 0 / .25); }
+.idc-body { position: relative; display: flex; gap: 3.2mm; padding: 2.6mm 3.2mm 0; }
+.idc-photo { width: 20.5mm; height: 25mm; flex-shrink: 0; border-radius: 2.2mm; overflow: hidden; border: .7mm solid #fff; box-shadow: 0 0 0 .45mm #0EA5E9, 0 1.4mm 2.6mm -1mm rgb(11 37 69 / .45); background: linear-gradient(160deg, #E0F2FE, #BAE6FD); display: flex; align-items: center; justify-content: center; }
+.idc-photo img { width: 100%; height: 100%; object-fit: cover; }
+.idc-initials { font-family: "Poppins", Arial, sans-serif; font-weight: 700; font-size: 6mm; color: #0369A1; }
+.idc-info { min-width: 0; flex: 1; padding-top: .3mm; }
+.idc-name { margin: 0; font-family: "Poppins", Arial, sans-serif; font-size: 3.75mm; font-weight: 700; line-height: 1.12; color: #0B2545; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.idc-class { display: inline-block; margin: 1mm 0 1.4mm; padding: .5mm 2mm; border-radius: 99mm; background: #E0F2FE; color: #0369A1; font-size: 2.15mm; font-weight: 700; }
+.idc-class i { font-style: normal; color: #F0A928; }
+.idc-info dl { margin: 0; display: grid; gap: .55mm; }
+.idc-info dl div { display: grid; grid-template-columns: 10.5mm 1fr; align-items: baseline; }
+.idc-info dt { font-size: 1.65mm; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #64748B; }
+.idc-info dd { margin: 0; font-size: 2.25mm; font-weight: 600; color: #0F172A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.idc-foot { position: absolute; left: 0; right: 0; bottom: 0; height: 5.6mm; display: flex; align-items: center; justify-content: space-between; padding: 0 3.2mm; color: #E0F2FE; font-size: 1.9mm; letter-spacing: .02em;
+  background: linear-gradient(90deg, #0B2545, #0369A1); box-shadow: inset 0 .5mm 0 #F5B83D; }
+.idc-foot b { color: #FDE68A; }
+
+.idc-back { display: flex; flex-direction: column; }
+.idc-watermark { position: absolute; left: 50%; top: 46%; height: 38mm; transform: translate(-50%, -50%); opacity: .07; }
+.idc-back-body { position: relative; flex: 1; padding: 4mm 5mm 0; text-align: center; }
+.idc-back-title { margin: 0; font-size: 1.9mm; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #64748B; }
+.idc-back-school { margin: .8mm 0 .6mm; font-family: "Poppins", Arial, sans-serif; font-size: 3.6mm; font-weight: 700; color: #0B2545; }
+.idc-back-line { margin: 0; font-size: 2mm; color: #334155; }
+.idc-back ul { margin: 2.4mm 0 0; padding: 2mm 3mm; list-style: none; text-align: left; font-size: 1.9mm; line-height: 1.55; color: #334155; background: rgb(240 249 255 / .85); border-radius: 1.6mm; border-left: .7mm solid #0EA5E9; }
+.idc-back ul li::before { content: "•"; color: #F0A928; margin-right: 1mm; }
+.idc-back-foot { position: relative; height: 9mm; display: flex; justify-content: flex-end; align-items: flex-end; padding: 0 5mm 4.6mm; background: linear-gradient(90deg, transparent, transparent); }
+.idc-back-foot::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2.6mm; background: linear-gradient(90deg, #0B2545, #0369A1); box-shadow: inset 0 .5mm 0 #F5B83D; }
+.idc-sign { font-size: 1.8mm; color: #64748B; border-top: .25mm solid #94A3B8; padding-top: .5mm; width: 20mm; text-align: center; }
+@media print { .idc { box-shadow: 0 0 0 .2mm #cbd5e1; } }
 
 @media screen and (max-width: 760px) { .idcard-grid { grid-template-columns: 85.6mm; } }
 @media screen and (max-width: 360px) { .idcard-grid { zoom: 0.9; } }
@@ -244,7 +273,7 @@
 .cert-sign > div { text-align: center; width: 48mm; }
 .cert-sign span { display: block; border-top: 0.3mm solid #334155; margin-bottom: 1.5mm; }
 .cert-sign .cert-seal { width: 26mm; height: 26mm; border: 0.4mm dashed #94A3B8; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #94A3B8; font-size: 3mm; }
-@media print { .cert { box-shadow: none; padding: 0; } .idcard { box-shadow: none; } }
+@media print { .cert { box-shadow: none; padding: 0; } }
 
 @media screen and (max-width: 640px) {
   .cert { padding: 3mm; }

@@ -161,7 +161,7 @@ export function Loader({ label = 'Loading…', full = false }: { label?: string;
     <div role="status" className={cx('flex flex-col items-center justify-center gap-3 text-sm text-slate-500', full ? 'min-h-[70vh]' : 'py-16')}>
       <div className="boot-ring loader-mini">
         <span className="boot-orbit"><i /></span>
-        <div className="boot-logo"><img src="/images/logo.svg" alt="" width={30} height={30} /></div>
+        <div className="boot-logo"><img src="/images/logo.svg?v=2" alt="" width={30} height={30} /></div>
       </div>
       <span className="font-medium text-slate-500">{label}</span>
     </div>
@@ -314,7 +314,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastCtx.Provider value={push}>
       {children}
-      <div className="pointer-events-none fixed right-4 bottom-4 z-[70] flex w-[min(92vw,380px)] flex-col gap-2" aria-live="polite">
+      <div className="no-print pointer-events-none fixed right-4 bottom-4 z-[70] flex w-[min(92vw,380px)] flex-col gap-2" aria-live="polite">
         {toasts.map((t) => {
           const Icon = t.tone === 'success' ? LuCircleCheck : t.tone === 'error' ? LuCircleAlert : LuInfo;
           return (

@@ -30,51 +30,96 @@ function PrintShell({ title, hint, children, tools }: { title: string; hint: str
 }
 
 // ---------------- ID cards ----------------
+const LOGO = '/images/logo.svg?v=2';
+
 export function IdCardsPrint() {
   const { search } = useLocation();
   const q = search.get('class_id') ? `?class_id=${search.get('class_id')}` : '';
   const { data, error, loading } = useApi<any>(`/api/admin/id-cards${q}`);
-  const [bulk, setBulk] = useState<Record<number, string>>({});
+  const [photos, setPhotos] = useState<Record<number, string | null>>({});
+  const [backs, setBacks] = useState(false);
   if (loading) return <Loader full label="Preparing ID cards…" />;
   if (error) return <div className="p-6"><ErrorNote error={error} /></div>;
   const { students, session, school } = data;
   const valid = fmtDate(session.end_date, { month: 'short', year: 'numeric' });
+  const photoOf = (x: any) => (x.id in photos ? photos[x.id] : x.photo_url);
+  const withPhoto = students.filter((x: any) => photoOf(x)).length;
   return (
-    <PrintShell title={`ID cards · ${students.length} students`} hint={`A4 portrait · 10 per page · ${students.filter((x: any) => x.photo_url || bulk[x.id]).length} with photo`}
-      tools={<div className="flex flex-wrap items-start gap-3"><BulkPhotoUpload students={students} onDone={(u) => setBulk((b) => ({ ...b, ...u }))} /><p className="max-w-md pt-1 text-xs text-slate-500">Pick many photos from a folder at once — name each file with the admission number (e.g. APS-2026-0001.jpg) or roll number. Or use “Upload photo” under any card.</p></div>}>
+    <PrintShell title={`ID cards · ${students.length} student${students.length === 1 ? '' : 's'}`} hint={`A4 · ${backs ? '5 students (front + back)' : '10 cards'} per page · ${withPhoto} of ${students.length} with photo`}
+      tools={
+        <div className="flex flex-wrap items-start gap-3">
+          <BulkPhotoUpload students={students} onDone={(u) => setPhotos((b) => ({ ...b, ...u }))} />
+          <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-navy">
+            <input type="checkbox" checked={backs} onChange={(e) => setBacks(e.target.checked)} className="size-4 accent-sky-600" /> Print back side too
+          </label>
+          <p className="basis-full text-xs text-slate-500">Pick many photos from a folder at once — name each file with the admission number (e.g. APS-2026-0001.jpg) or roll number. Or use “Upload photo” under any card.</p>
+        </div>
+      }>
       {!students.length ? <p className="p-6 text-center text-slate-500">No students in this class.</p> : (
         <div className="idcard-grid">
-          {students.map((s: any) => <IdCard key={`${s.id}-${bulk[s.id] ?? ''}`} s={bulk[s.id] ? { ...s, photo_url: bulk[s.id] } : s} valid={valid} phone={school.phone} />)}
+          {students.map((s: any) => (
+            <div key={s.id} className="contents">
+              <div className="idcard-wrap">
+                <IdCardFront s={s} photo={photoOf(s)} valid={valid} session={session.name} />
+                <div className="idcard-tools no-print"><PhotoControls compact studentId={s.id} hasPhoto={!!photoOf(s)} onChange={(u) => setPhotos((p) => ({ ...p, [s.id]: u }))} /></div>
+              </div>
+              {backs && <div className="idcard-wrap"><IdCardBack s={s} school={school} /></div>}
+            </div>
+          ))}
         </div>
       )}
     </PrintShell>
   );
 }
 
-function IdCard({ s, valid, phone }: { s: any; valid: string; phone: string }) {
-  const [url, setUrl] = useState<string | null>(s.photo_url);
+function IdCardFront({ s, photo, valid, session }: { s: any; photo: string | null; valid: string; session: string }) {
   return (
-    <div className="idcard-wrap">
-            <article className="idcard">
-              <header className="idcard-head">
-                <img src="/images/logo.svg" alt="" />
-                <div><strong>Abbas Public School</strong><span>Learn Today, Lead Tomorrow</span></div>
-              </header>
-              <div className="idcard-body">
-                <div className="idcard-photo">{url ? <img src={url} alt="" /> : <>{initials(s.full_name)}<small>Photo</small></>}</div>
-                <dl>
-                  <dt>Name</dt><dd className="idcard-name">{s.full_name}</dd>
-                  <dt>Father / Guardian</dt><dd>{s.guardian_name}</dd>
-                  <dt>Class</dt><dd>{s.class_name} · Roll {s.roll_no}</dd>
-                  <dt>Admission no.</dt><dd>{s.admission_no}</dd>
-                </dl>
-              </div>
-              <footer className="idcard-foot">
-                <span>DOB {fmtDate(s.date_of_birth)}</span><span>Valid till {valid}</span><span>{phone}</span>
-              </footer>
-            </article>
-            <div className="idcard-tools no-print"><PhotoControls compact studentId={s.id} hasPhoto={!!url} onChange={setUrl} /></div>
-    </div>
+    <article className="idc">
+      <div className="idc-bg" aria-hidden />
+      <header className="idc-head">
+        <img src={LOGO} alt="" className="idc-logo" />
+        <div className="idc-school"><strong>Abbas Public School</strong><span>Learn Today, Lead Tomorrow</span></div>
+        <span className="idc-tag">Student ID</span>
+      </header>
+      <div className="idc-body">
+        <div className="idc-photo">{photo ? <img src={photo} alt="" /> : <span className="idc-initials">{initials(s.full_name)}</span>}</div>
+        <div className="idc-info">
+          <p className="idc-name">{s.full_name}</p>
+          <p className="idc-class">{s.class_name} <i>•</i> Roll {s.roll_no}</p>
+          <dl>
+            <div><dt>Father</dt><dd>{s.guardian_name}</dd></div>
+            <div><dt>Adm. No</dt><dd>{s.admission_no}</dd></div>
+            <div><dt>D.O.B</dt><dd>{fmtDate(s.date_of_birth)}</dd></div>
+          </dl>
+        </div>
+      </div>
+      <footer className="idc-foot">
+        <span>Session {session}</span>
+        <span>Valid till <b>{valid}</b></span>
+      </footer>
+    </article>
+  );
+}
+
+function IdCardBack({ s, school }: { s: any; school: any }) {
+  const addr = school.address && !String(school.address).startsWith('[') ? school.address : '';
+  return (
+    <article className="idc idc-back">
+      <div className="idc-bg" aria-hidden />
+      <img src={LOGO} alt="" className="idc-watermark" aria-hidden />
+      <div className="idc-back-body">
+        <p className="idc-back-title">If found, please return to</p>
+        <p className="idc-back-school">Abbas Public School</p>
+        {addr && <p className="idc-back-line">{addr}</p>}
+        <p className="idc-back-line">☎ {school.phone} · {school.email}</p>
+        <ul>
+          <li>This card must be carried in school every day.</li>
+          <li>It is not transferable. Report a lost card to the office.</li>
+          <li>Emergency contact: {s.guardian_phone || '—'}</li>
+        </ul>
+      </div>
+      <footer className="idc-back-foot"><span className="idc-sign">Principal</span></footer>
+    </article>
   );
 }
 
@@ -93,7 +138,7 @@ export function CertificatePrint({ id }: { id: number }) {
       <section className="cert">
         <div className="cert-border">
           <header className="cert-head">
-            <img src="/images/logo-crest.svg" alt="Abbas Public School crest" className="cert-crest" />
+            <img src="/images/logo-crest.svg?v=2" alt="Abbas Public School crest" className="cert-crest" />
             <h1>Abbas Public School</h1>
             <p>Learn Today, Lead Tomorrow</p>
             <p className="cert-contact">{[c.school.address?.startsWith('[') ? '' : c.school.address, c.school.phone, c.school.email].filter(Boolean).join(' · ')}</p>

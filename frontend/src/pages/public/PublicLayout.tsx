@@ -151,7 +151,7 @@ function Footer({ site }: { site: SiteData | null }) {
       <div className="pointer-events-none absolute -top-24 -right-24 size-80 rounded-full bg-brand/20 blur-3xl" />
       <div className="container-x relative grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-4">
         <div>
-          <img src="/images/logo-crest.svg" alt="Abbas Public School — Learn Today, Lead Tomorrow" width={128} height={128} className="size-32 rounded-full bg-white p-1 shadow-lg shadow-black/20" loading="lazy" />
+          <img src="/images/logo-crest.svg?v=2" alt="Abbas Public School — Learn Today, Lead Tomorrow" width={128} height={128} className="size-32 rounded-full bg-white p-1 shadow-lg shadow-black/20" loading="lazy" />
           <p className="mt-4 text-sm leading-relaxed text-slate-400">Quality education from Class 1 to Class 10, nurturing confident learners and responsible future leaders.</p>
           {s && <SocialLinks socials={s.socials} className="mt-4 text-sky-200" />}
         </div>
