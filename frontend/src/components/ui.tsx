@@ -250,8 +250,13 @@ export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { id: 
 // ---------------- Modal ----------------
 export function Modal({ open, onClose, title, children, footer, size = 'md' }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; footer?: ReactNode; size?: 'sm' | 'md' | 'lg' | 'xl' }) {
   const ref = useRef<HTMLDivElement>(null);
+  // Keep the latest onClose without re-running the open/close effect on every parent render
+  // (re-running it moved focus away from the field being typed in, which closed phone keyboards).
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
     if (!open) return;
+    const onClose = () => closeRef.current();
     const prev = document.activeElement as HTMLElement | null;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -269,7 +274,7 @@ export function Modal({ open, onClose, title, children, footer, size = 'md' }: {
     const touch = window.matchMedia('(pointer: coarse)').matches;
     setTimeout(() => { if (!touch) ref.current?.querySelector<HTMLElement>('input:not([type=hidden]),select,textarea,button')?.focus(); else ref.current?.focus(); }, 30);
     return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = ''; prev?.focus?.(); };
-  }, [open, onClose]);
+  }, [open]);
   if (!open) return null;
   const w = { sm: 'max-w-md', md: 'max-w-xl', lg: 'max-w-3xl', xl: 'max-w-5xl' }[size];
   return createPortal(
