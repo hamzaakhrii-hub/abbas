@@ -265,15 +265,17 @@ export function Modal({ open, onClose, title, children, footer, size = 'md' }: {
     };
     document.addEventListener('keydown', onKey);
     document.body.style.overflow = 'hidden';
-    setTimeout(() => ref.current?.querySelector<HTMLElement>('input:not([type=hidden]),select,textarea,button')?.focus(), 30);
+    // On phones, don't pop the keyboard open by itself; the person taps the field they want.
+    const touch = window.matchMedia('(pointer: coarse)').matches;
+    setTimeout(() => { if (!touch) ref.current?.querySelector<HTMLElement>('input:not([type=hidden]),select,textarea,button')?.focus(); else ref.current?.focus(); }, 30);
     return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = ''; prev?.focus?.(); };
   }, [open, onClose]);
   if (!open) return null;
   const w = { sm: 'max-w-md', md: 'max-w-xl', lg: 'max-w-3xl', xl: 'max-w-5xl' }[size];
   return createPortal(
-    <div className="fixed inset-0 z-[60] flex items-end justify-center p-0 sm:items-center sm:p-4 print:static print:block print:p-0" role="dialog" aria-modal="true">
+    <div className="fixed inset-0 z-[60] flex items-end justify-center p-0 pb-[var(--kb,0px)] sm:items-center sm:p-4 sm:pb-[max(1rem,var(--kb,0px))] print:static print:block print:p-0" role="dialog" aria-modal="true">
       <div className="no-print absolute inset-0 animate-fade-in bg-navy/40 backdrop-blur-sm" onClick={onClose} />
-      <div ref={ref} className={cx('relative flex max-h-[92dvh] w-full animate-scale-in flex-col rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl print:max-h-none print:max-w-none print:shadow-none', w)}>
+      <div ref={ref} tabIndex={-1} className={cx('relative flex max-h-[calc(92dvh-var(--kb,0px))] w-full outline-none animate-scale-in flex-col rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl print:max-h-none print:max-w-none print:shadow-none', w)}>
         <header className="no-print flex shrink-0 items-center justify-between gap-4 border-b border-slate-100 px-5 py-4 sm:px-6">
           <h2 className="font-display text-lg font-semibold text-navy">{title}</h2>
           <IconButton icon={LuX} label="Close" onClick={onClose} />

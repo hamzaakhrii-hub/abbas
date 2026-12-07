@@ -98,7 +98,7 @@ export function SiteHelpers({ phone }: { phone?: string }) {
       {/* Chat panel */}
       {open && (
         <section role="dialog" aria-label="Aapa, the school helper"
-          className="chat-pop fixed inset-0 z-[65] flex flex-col overflow-hidden bg-white sm:inset-auto sm:right-6 sm:bottom-28 sm:h-[min(620px,calc(100dvh-9rem))] sm:w-[390px] sm:rounded-3xl sm:border sm:border-slate-200 sm:shadow-2xl sm:shadow-slate-900/25">
+          className="chat-pop fixed inset-0 bottom-[var(--kb,0px)] z-[65] flex flex-col overflow-hidden bg-white sm:inset-auto sm:right-6 sm:bottom-28 sm:h-[min(620px,calc(100dvh-9rem))] sm:w-[390px] sm:rounded-3xl sm:border sm:border-slate-200 sm:shadow-2xl sm:shadow-slate-900/25">
           <header className="relative bg-gradient-to-br from-brand to-brand-dark px-5 pt-4 pb-3 text-white">
             <div className="flex items-center gap-3">
               <img src="/images/aapa.svg" alt="" className="size-11 rounded-full ring-2 ring-white/40" />
