@@ -7,3 +7,4 @@ uploads/*
 test-results/
 .netlify/
 .netlify-preview/
+node_modules
