@@ -1,3 +1,4 @@
+import zlib from 'node:zlib';
 import fs from 'node:fs';
 import { extrasRoutes } from './routes/extras.ts';
 import { setBackupDir } from './services/backup.ts';
@@ -119,6 +120,8 @@ export function createApp(db: DB, cfg: Config) {
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
     let rel: string;
     try { rel = decodeURIComponent(url.pathname); } catch { res.writeHead(400); return res.end(); }
+    // Hidden files and folders (.env, .git, …) are never served; only /.well-known is allowed.
+    if (rel.split('/').some((seg) => seg.startsWith('.') && seg !== '.well-known')) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('Not found'); }
     const media = rel.startsWith('/media/');
     const base = media ? mediaDirOf(cfg) : cfg.publicDir;
     const file = path.normalize(path.join(base, media ? rel.slice('/media'.length) : rel));
@@ -128,17 +131,47 @@ export function createApp(db: DB, cfg: Config) {
     const send = target ?? path.join(cfg.publicDir, 'index.html'); // SPA fallback for client-side routes
     const ext = path.extname(send).toLowerCase();
     const isAsset = rel.startsWith('/assets/') || rel.startsWith('/images/') || rel.startsWith('/media/');
-    res.writeHead(200, {
+    const headers: Record<string, string> = {
       'Content-Type': STATIC_TYPES[ext] ?? 'application/octet-stream',
       'Cache-Control': ext === '.html' || rel === '/sw.js' || ext === '.webmanifest' ? 'no-cache' : isAsset ? 'public, max-age=86400' : 'public, max-age=3600',
-    });
+    };
+    // Text files (the app's JS/CSS/HTML/SVG) are sent compressed: app.js goes from ~620 KB to ~150 KB.
+    if (COMPRESSIBLE.has(ext) && !media) {
+      const enc = pickEncoding(req);
+      const c = compressed(send, ext === '.html' ? originOf(req) : '', enc);
+      headers.Vary = 'Accept-Encoding';
+      if (enc) headers['Content-Encoding'] = enc;
+      headers['Content-Length'] = String(c.length);
+      res.writeHead(200, headers);
+      return res.end(req.method === 'HEAD' ? undefined : c);
+    }
+    res.writeHead(200, headers);
     if (req.method === 'HEAD') return res.end();
-    // index.html carries absolute links for link previews (WhatsApp/Facebook need a full address)
-    if (ext === '.html') return res.end(fs.readFileSync(send, 'utf8').replaceAll('%ORIGIN%', originOf(req)));
     fs.createReadStream(send).pipe(res);
   }
 
-  return async function handler(req: IncomingMessage, res: ServerResponse) {
+  // Compressed copies are made once per file version and kept in memory.
+  const COMPRESSIBLE = new Set(['.js', '.css', '.html', '.svg', '.json', '.webmanifest', '.txt']);
+  const cache = new Map<string, { mtime: number; body: Buffer }>();
+  function pickEncoding(req: IncomingMessage): 'br' | 'gzip' | '' {
+    const a = String(req.headers['accept-encoding'] ?? '');
+    return /\bbr\b/.test(a) ? 'br' : /\bgzip\b/.test(a) ? 'gzip' : '';
+  }
+  function compressed(file: string, origin: string, enc: 'br' | 'gzip' | ''): Buffer {
+    const mtime = fs.statSync(file).mtimeMs;
+    const key = `${file}|${origin}|${enc}`;
+    const hit = cache.get(key);
+    if (hit && hit.mtime === mtime) return hit.body;
+    // index.html carries absolute links for link previews (WhatsApp/Facebook need a full address)
+    const raw = origin ? Buffer.from(fs.readFileSync(file, 'utf8').replaceAll('%ORIGIN%', origin)) : fs.readFileSync(file);
+    const body = enc === 'br' ? zlib.brotliCompressSync(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: raw.length } })
+      : enc === 'gzip' ? zlib.gzipSync(raw, { level: 9 }) : raw;
+    if (cache.size > 200) cache.clear();
+    cache.set(key, { mtime, body });
+    return body;
+  }
+
+  const handler = async function handler(req: IncomingMessage, res: ServerResponse) {
     securityHeaders(res, cfg.cookieSecure);
     let url: URL;
     try { url = new URL(req.url ?? '/', 'http://localhost'); } catch { res.writeHead(400); return res.end(); }
@@ -146,4 +179,6 @@ export function createApp(db: DB, cfg: Config) {
     if (url.pathname === '/robots.txt' || url.pathname === '/sitemap.xml') return seoFile(req, res, url.pathname);
     return serveStatic(req, res, url);
   };
+  // Exposed so the security tests can walk every API route.
+  return Object.assign(handler, { routes: router.routes.map((r) => ({ method: r.method, path: '/' + r.parts.join('/') })) });
 }

@@ -64,7 +64,7 @@ export function commonRoutes() {
     return { ok: true };
   });
   r.delete('/todos/:id', requireAuth, (ctx) => {
-    run(ctx.db, 'DELETE FROM todos WHERE id = ? AND user_id = ?', int(ctx.params.id), ctx.user!.id);
+    if (!run(ctx.db, 'DELETE FROM todos WHERE id = ? AND user_id = ?', int(ctx.params.id), ctx.user!.id).changes) throw notFound('Task not found.');
     return { ok: true };
   });
   r.post('/todos/clear-done', requireAuth, (ctx) => ({ deleted: run(ctx.db, 'DELETE FROM todos WHERE user_id = ? AND is_done = 1', ctx.user!.id).changes }));

@@ -62,6 +62,8 @@ export class RateLimiter {
     if (this.hits.size > 10_000) for (const [k, v] of this.hits) if (v.reset < now) this.hits.delete(k);
   }
   clear(key: string): void { this.hits.delete(key); }
+  /** Take back one counted hit (used when a pre-counted login attempt turns out to be correct). */
+  undo(key: string): void { const e = this.hits.get(key); if (e && e.count > 0) e.count--; }
 
   /** check + hit in one step; throws 429 when blocked. */
   consume(key: string, message = 'Too many requests. Please try again later.'): void {

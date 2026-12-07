@@ -19,9 +19,21 @@ export function verifyPassword(password: string, stored: string): boolean {
   return crypto.timingSafeEqual(expected, actual);
 }
 
+/** Same check as verifyPassword, but runs on a background thread so the server keeps answering others meanwhile. */
+export async function verifyPasswordAsync(password: string, stored: string): Promise<boolean> {
+  const parts = stored.split('$');
+  if (parts.length !== 6 || parts[0] !== 'scrypt') return false;
+  const [, N, r, p, saltB64, hashB64] = parts;
+  const expected = Buffer.from(hashB64, 'base64');
+  const actual = await new Promise<Buffer>((resolve, reject) =>
+    crypto.scrypt(password, Buffer.from(saltB64, 'base64'), expected.length, { N: +N, r: +r, p: +p, maxmem: 64 * 1024 * 1024 }, (err, key) => (err ? reject(err) : resolve(key))));
+  return crypto.timingSafeEqual(expected, actual);
+}
+
 // A real hash of a random string; used to keep timing similar when the username does not exist.
 const DUMMY_HASH = hashPassword(crypto.randomBytes(12).toString('hex'));
 export function burnTime(password: string): void { verifyPassword(password, DUMMY_HASH); }
+export async function burnTimeAsync(password: string): Promise<void> { await verifyPasswordAsync(password, DUMMY_HASH); }
 
 export const sha256 = (s: string) => crypto.createHash('sha256').update(s).digest('hex');
 export const randomToken = (bytes = 32) => crypto.randomBytes(bytes).toString('base64url');

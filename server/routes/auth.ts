@@ -4,7 +4,7 @@ import { mailEnabled, sendMail } from '../lib/mailer.ts';
 import type { Ctx } from '../lib/http.ts';
 import { Router, HttpError, bad } from '../lib/http.ts';
 import { RateLimiter } from '../lib/security.ts';
-import { burnTime, createSession, destroySession, hashPassword, requireAuth, verifyPassword } from '../lib/auth.ts';
+import { burnTime, burnTimeAsync, createSession, destroySession, hashPassword, requireAuth, verifyPasswordAsync } from '../lib/auth.ts';
 import { audit } from '../lib/util.ts';
 import { passwordProblem, str } from '../../shared/validation.ts';
 
@@ -20,7 +20,7 @@ export function siteOrigin(ctx: Ctx): string {
 export function authRoutes(perAccount: RateLimiter, perIp: RateLimiter, resetLimiter?: RateLimiter) {
   const r = new Router('/api/auth');
 
-  r.post('/login', (ctx) => {
+  r.post('/login', async (ctx) => {
     const username = str(ctx.body?.username).toLowerCase().slice(0, 80);
     const password = String(ctx.body?.password ?? '').slice(0, 200);
     if (!username || !password) throw bad('Enter your username and password.');
@@ -30,14 +30,17 @@ export function authRoutes(perAccount: RateLimiter, perIp: RateLimiter, resetLim
     if (wait) throw new HttpError(429, `Too many sign-in attempts. Try again in ${Math.ceil(wait / 60)} minute(s).`);
 
     const u = get<any>(ctx.db, 'SELECT id, role, username, full_name, email, phone, password_hash, is_active FROM users WHERE username = ? OR email = ?', username, username);
-    const ok = u ? verifyPassword(password, u.password_hash) : (burnTime(password), false);
+    // Count the attempt before the (slow, background) password check, so a burst of parallel guesses
+    // cannot slip past the limit while the checks are running.
+    perAccount.hit(keyA);
+    perIp.hit(keyB);
+    const ok = u ? await verifyPasswordAsync(password, u.password_hash) : (await burnTimeAsync(password), false);
     if (!ok || !u.is_active) {
-      perAccount.hit(keyA);
-      perIp.hit(keyB);
       run(ctx.db, 'INSERT INTO activity_logs(user_id, action, entity, details, ip) VALUES (?,?,?,?,?)', u?.id ?? null, 'login_failed', 'auth', username, ctx.ip);
       throw new HttpError(401, u && !u.is_active && ok ? 'This account has been deactivated. Please contact the school office.' : 'Incorrect username or password.');
     }
     perAccount.clear(keyA);
+    perIp.undo(keyB);
     // Rotate: drop any session presented with this request before issuing a new one.
     if (ctx.sessionId) run(ctx.db, 'DELETE FROM auth_sessions WHERE id = ?', ctx.sessionId);
     const { csrf } = createSession(ctx, u.id);
@@ -55,11 +58,11 @@ export function authRoutes(perAccount: RateLimiter, perIp: RateLimiter, resetLim
 
   r.get('/me', (ctx) => ({ user: ctx.user, csrfToken: ctx.user ? ctx.csrfToken : null }));
 
-  r.post('/change-password', requireAuth, (ctx) => {
+  r.post('/change-password', requireAuth, async (ctx) => {
     const current = String(ctx.body?.current_password ?? '');
     const next = String(ctx.body?.new_password ?? '');
     const u = get<any>(ctx.db, 'SELECT password_hash FROM users WHERE id = ?', ctx.user!.id);
-    if (!verifyPassword(current, u.password_hash)) throw bad('Your current password is incorrect.', { current_password: 'Incorrect password.' });
+    if (!(await verifyPasswordAsync(current, u.password_hash))) throw bad('Your current password is incorrect.', { current_password: 'Incorrect password.' });
     const problem = passwordProblem(next);
     if (problem) throw bad(problem, { new_password: problem });
     if (next === current) throw bad('Choose a password different from the current one.', { new_password: 'Must differ from current password.' });

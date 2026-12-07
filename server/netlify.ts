@@ -156,6 +156,7 @@ export class NetlifyRuntime {
       const headers = new Headers(req.headers);
       headers.delete('host');
       headers.delete('content-length');
+      headers.delete('accept-encoding'); // Netlify's CDN compresses for us
       // The browser's Origin is the public site; inside the function the app sees 127.0.0.1.
       const origin = headers.get('origin');
       if (origin && origin === url.origin) headers.set('origin', `http://127.0.0.1:${this.port}`);

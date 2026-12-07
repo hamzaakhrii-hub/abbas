@@ -1,3 +1,4 @@
+import zlib from 'node:zlib';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { DB } from '../db.ts';
 import type { Config } from '../config.ts';
@@ -110,7 +111,13 @@ export async function readBody(req: IncomingMessage, limit: number): Promise<Buf
 
 export function sendJson(res: ServerResponse, status: number, data: unknown): void {
   const body = JSON.stringify(data ?? { ok: true });
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  const headers: Record<string, string> = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', Vary: 'Accept-Encoding' };
+  // Big answers (student lists, fee tables) are gzipped: ~10x smaller on slow phone connections.
+  if (body.length > 1400 && /\bgzip\b/.test(String(res.req?.headers['accept-encoding'] ?? ''))) {
+    res.writeHead(status, { ...headers, 'Content-Encoding': 'gzip' });
+    return void res.end(zlib.gzipSync(body, { level: 5 }));
+  }
+  res.writeHead(status, headers);
   res.end(body);
 }
 
