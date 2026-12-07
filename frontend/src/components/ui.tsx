@@ -130,14 +130,14 @@ export function Card({ children, className, title, action, icon: Icon, padded = 
 export function StatCard({ label, value, icon: Icon, tone = 'sky', hint }: { label: string; value: ReactNode; icon: IconType; tone?: 'sky' | 'green' | 'amber' | 'red' | 'violet' | 'navy'; hint?: ReactNode; delay?: number }) {
   const c = { sky: 'text-brand bg-ice', green: 'text-green-700 bg-green-50', amber: 'text-amber-700 bg-amber-50', red: 'text-red-600 bg-red-50', violet: 'text-violet-700 bg-violet-50', navy: 'text-slate-700 bg-slate-100' }[tone];
   return (
-    <div className="card p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-sm text-slate-500">{label}</p>
-          <p className="mt-1 font-display text-2xl font-semibold text-navy">{value}</p>
-          {hint && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
+    <div className="card stat-card relative overflow-hidden p-4 sm:p-5">
+      <div className="flex flex-col-reverse items-start gap-2.5 sm:flex-row sm:justify-between sm:gap-3">
+        <div className="min-w-0 w-full">
+          <p className="truncate text-xs text-slate-500 sm:text-sm">{label}</p>
+          <p className="mt-0.5 truncate font-display text-xl font-semibold text-navy sm:mt-1 sm:text-2xl">{value}</p>
+          {hint && <p className="mt-1 line-clamp-2 text-[11px] text-slate-500 sm:text-xs">{hint}</p>}
         </div>
-        <span className={cx('flex size-10 shrink-0 items-center justify-center rounded-xl text-lg', c)}><Icon /></span>
+        <span className={cx('flex size-9 shrink-0 items-center justify-center rounded-xl text-lg sm:size-10', c)}><Icon /></span>
       </div>
     </div>
   );
@@ -145,9 +145,9 @@ export function StatCard({ label, value, icon: Icon, tone = 'sky', hint }: { lab
 
 export function PageHeader({ title, subtitle, actions }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div className="page-head mb-5 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
       <div>
-        <h1 className="font-display text-2xl font-bold text-navy sm:text-[1.7rem]">{title}</h1>
+        <h1 className="page-title font-display text-[1.35rem] font-bold text-navy sm:text-[1.7rem]">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-slate-500">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -354,9 +354,24 @@ export function useAction() {
 
 // ---------------- Table helpers ----------------
 export function Table({ head, children, empty }: { head: ReactNode[]; children: ReactNode; empty?: boolean }) {
+  // On phones each row turns into a small card; every cell is labelled with its column name.
+  const ref = useRef<HTMLTableElement>(null);
+  useEffect(() => {
+    const t = ref.current;
+    if (!t) return;
+    const labels = [...t.querySelectorAll('thead th')].map((th) => (th.textContent ?? '').trim());
+    const tag = () => t.querySelectorAll('tbody tr').forEach((tr) => [...tr.children].forEach((td, i) => {
+      const l = (td as HTMLElement).hasAttribute('colspan') ? '' : labels[i] ?? '';
+      if ((td as HTMLElement).dataset.label !== l) (td as HTMLElement).dataset.label = l;
+    }));
+    tag();
+    const mo = new MutationObserver(tag);
+    mo.observe(t.tBodies[0] ?? t, { childList: true, subtree: true });
+    return () => mo.disconnect();
+  }, []);
   return (
     <div className="table-wrap bg-white">
-      <table className="tbl">
+      <table ref={ref} className="tbl tbl-cards">
         <thead><tr>{head.map((h, i) => <th key={i}>{h}</th>)}</tr></thead>
         <tbody>{children}</tbody>
       </table>

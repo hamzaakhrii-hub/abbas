@@ -117,7 +117,7 @@ export function FeesAdminPage() {
         actions={<><Button variant="outline" icon={LuDownload} onClick={() => act(() => download(`/api/admin/export/fees${classId ? `?class_id=${classId}` : ''}`))}>Export CSV</Button>
           <Button variant="secondary" icon={LuPrinter} onClick={() => setPrintOpen(true)}>Print challans</Button>
           <Button icon={LuPlus} onClick={() => setGen(true)}>Create challan</Button></>} />
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard label="Billed this session" value={money(t?.billed)} icon={LuReceipt} />
         <StatCard label="Collected" value={money(t?.collected)} icon={LuWallet} tone="green" delay={60} />
         <StatCard label="Outstanding" value={money(t?.outstanding)} icon={LuClock} tone="amber" delay={120} />

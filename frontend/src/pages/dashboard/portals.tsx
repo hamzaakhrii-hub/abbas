@@ -35,7 +35,7 @@ export function TeacherHome() {
     <>
       <PageHeader title={`${greet()}, ${user?.full_name}`} subtitle={`${data.profile.employee_no} · ${data.profile.specialization}`} />
       {data.attendance_pending.length > 0 && <div className="mb-6"><Alert tone="amber" icon={LuCalendarCheck}>Attendance not yet marked today for <strong>{data.attendance_pending.join(', ')}</strong>. <Link to="/teacher/attendance" className="font-semibold underline">Mark now</Link></Alert></div>}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard label="My classes" value={classes.length} icon={LuGraduationCap} />
         <StatCard label="Subjects taught" value={data.assignments.length} icon={LuBookOpen} tone="violet" delay={60} />
         <StatCard label="Students" value={data.students_total} icon={LuUsers} tone="green" delay={120} />
@@ -73,7 +73,7 @@ function StudentOverview({ data, role }: { data: any; role: 'student' | 'parent'
     <>
       {role === 'student' && <PageHeader title={`${greet()}, ${p.full_name.split(' ')[0]}!`} subtitle={`${p.class_name} · Roll #${p.roll_no} · Session ${p.session_name}`} />}
       {!!a.below_threshold && <div className="mb-6"><Alert tone="amber" icon={LuTriangleAlert}>Attendance is <strong>{pct(a.percentage)}</strong>, below the required {a.threshold}%.</Alert></div>}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard label="Attendance" value={pct(a.percentage)} icon={LuCalendarCheck} tone={a.below_threshold ? 'red' : 'green'} hint={`${a.present_days + a.late_days} of ${a.total_days - a.leave_days} days`} />
         <StatCard label="Latest result" value={data.latest_result ? `${data.latest_result.grade} · ${pct(data.latest_result.percentage)}` : '—'} icon={LuAward} tone="violet" delay={60} hint={data.latest_result?.exam.name} />
         <StatCard label="Homework pending" value={data.homework.pending.length} icon={LuNotebookPen} tone="amber" delay={120} hint={data.homework.overdue ? <span className="text-danger">{data.homework.overdue} overdue</span> : 'Nothing overdue'} />

@@ -47,7 +47,7 @@ export function StudentsPage() {
                 <td><Link to={`/admin/students/${s.id}`} className="flex items-center gap-3"><Avatar name={s.full_name} size="sm" /><span><span className="block font-medium text-navy hover:text-brand">{s.full_name}</span><span className="text-xs text-slate-500">{s.admission_no}</span></span></Link></td>
                 <td>{s.class_name}</td><td>#{s.roll_no}</td>
                 <td><span className="block">{s.guardian_name}</span><span className="text-xs text-slate-500">{s.guardian_phone}</span></td>
-                <td className="w-36"><div className="flex items-center gap-2"><Progress value={s.attendance_pct} /><span className="text-xs font-semibold">{pct(s.attendance_pct, 0)}</span></div></td>
+                <td className="w-36"><div className="flex items-center gap-2"><Progress value={s.attendance_pct} /><span className="text-xs font-semibold whitespace-nowrap">{pct(s.attendance_pct, 0)}</span></div></td>
                 <td className={cx(s.fee_balance > 0 && 'font-semibold text-warning')}>{money(s.fee_balance)}</td>
                 <td><StatusBadge status={s.is_active ? 'active' : 'inactive'} /></td>
                 <td className="text-right whitespace-nowrap">

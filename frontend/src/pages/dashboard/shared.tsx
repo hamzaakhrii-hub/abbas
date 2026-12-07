@@ -205,7 +205,7 @@ export function ResultsView({ results }: { results: any[] }) {
   const latest = results[results.length - 1];
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard label="Latest result" value={pct(latest.percentage)} icon={LuAward} hint={latest.exam.name} />
         <StatCard label="Grade" value={latest.grade} icon={LuCircleCheck} tone="green" hint={latest.remark} delay={60} />
         <StatCard label="Class position" value={latest.position ? `${latest.position} / ${latest.class_size}` : '—'} icon={LuTrendingUp} tone="violet" delay={120} />
@@ -240,7 +240,7 @@ export function AttendanceView({ data }: { data: any }) {
   return (
     <div className="space-y-6">
       {s.below_threshold ? <Alert tone="amber" icon={LuTriangleAlert}>Attendance is <strong>{pct(s.percentage)}</strong>, below the school requirement of {data.threshold}%. Please contact the class teacher.</Alert> : null}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard label="Attendance" value={pct(s.percentage)} icon={LuTrendingUp} tone={s.percentage >= data.threshold ? 'green' : 'red'} hint={`Required: ${data.threshold}%`} />
         <StatCard label="Present" value={s.present_days} icon={LuCircleCheck} tone="sky" hint={`of ${s.total_days} school days`} delay={60} />
         <StatCard label="Absent" value={s.absent_days} icon={LuCircleX} tone="red" delay={120} />

@@ -21,7 +21,7 @@ export function AdminHome() {
       <ErrorNote error={error} onRetry={reload} />
       {loading || !s ? <><LoadingCards n={6} /><div className="mt-6 grid gap-6 lg:grid-cols-3"><Skeleton className="h-72" /><Skeleton className="h-72" /><Skeleton className="h-72" /></div></> : (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-3 2xl:grid-cols-6">
             <StatCard label="Total Students" value={s.students.toLocaleString()} icon={LuUsers} delay={0} />
             <StatCard label="Total Teachers" value={s.teachers} icon={LuGraduationCap} tone="violet" delay={50} />
             <StatCard label="Total Classes" value={s.classes} icon={LuSchool} tone="navy" delay={100} />

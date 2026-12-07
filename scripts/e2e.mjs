@@ -97,6 +97,16 @@ console.log('\nMobile');
   if (o2 > 2) fail(`student dashboard overflows horizontally by ${o2}px on mobile`);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/mobile_student.png`, fullPage: true });
   problems.length ? problems.forEach(fail) : console.log('  ✓ no horizontal overflow; menu opens');
+  // app-style navigation: bottom tabs, "More" sheet, back button
+  await page.click('nav[aria-label="Main"] >> text=Results');
+  await page.waitForURL(`${BASE}/student/results`);
+  await page.click('nav[aria-label="Main"] >> text=More');
+  await page.waitForTimeout(400);
+  await page.click('[role=dialog][aria-label="All features"] >> text=Calendar');
+  await page.waitForURL(`${BASE}/student/calendar`);
+  await page.click('button[aria-label="Back"]');
+  await page.waitForURL(`${BASE}/student/results`);
+  console.log('  ✓ bottom tabs, More sheet and back button work');
   await ctx.close();
 }
 
